@@ -152,6 +152,10 @@ export function HelpDialog() {
           double-click to rename it, right-click to loop it.
         </li>
         <li>
+          <strong>The sampler</strong>: right-click a recording or sound file's clip and choose <em>Play this sound on the keys</em> — higher keys play it higher — or <em>Chop it onto the
+          keys</em> to cut it into slices, one a key from C3 up. The sampler's track settings choose the sound, its note, where it starts and ends, and how many slices.
+        </li>
+        <li>
           <strong>Steps</strong>: in the editor, switch <em>Notes / Steps</em> to <em>Steps</em> for a grid of boxes — click a box to play that drum (or note) on that step, drag along a
           row to fill several, Shift-click to make a step louder or softer.
         </li>

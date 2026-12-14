@@ -12,9 +12,10 @@ import { ICONS } from "./instrumentIcons";
 import { Patch } from "./patch";
 import { pluckBuffer } from "./pluck";
 import { clamp, midiToHz, velocityBrightness, velocityGain } from "./shared";
-import { makeVoice, type Voice, type VoiceParts } from "./voice";
+import { makeVoice, silentVoice, type Voice, type VoiceParts } from "./voice";
 import { CUSTOM_INSTRUMENT, DEFAULT_SOUND, soundNumbers } from "../model/sound";
-import type { CustomSound } from "../model/types";
+import type { CustomSound, Sample } from "../model/types";
+import { SAMPLER_INSTRUMENT, sampleNote } from "../model/sampler";
 
 /** "keys" instruments play pitches; "drums" plays a different drum on each key. */
 export type InstrumentKind = "keys" | "drums";
@@ -878,6 +879,7 @@ const LEVEL = {
   "glass-pad": 0.48,
   chiptune: 0.19,
   custom: 0.4,
+  sampler: 1.43,
 };
 
 // ── the list ──
@@ -932,6 +934,15 @@ export const INSTRUMENTS: Instrument[] = [
   keyed("sweep", "Noise sweep", "Synths", noiseSweep),
   keyed("custom", "Your own sound", "Synths", customRecipe(DEFAULT_SOUND)),
   {
+    id: SAMPLER_INSTRUMENT,
+    name: "Sampler",
+    group: "Synths",
+    icon: ICONS.sampler,
+    kind: "keys",
+    // With no sound chosen yet it's silent (instrumentFor gives a track with a sound its own sampler).
+    startVoice: () => silentVoice(),
+  },
+  {
     id: "drums",
     name: "Drum kit",
     group: "Drums",
@@ -960,11 +971,48 @@ export const INSTRUMENTS: Instrument[] = [
 /** "Your own sound" made from settings, once per settings object. */
 const customs = new WeakMap<CustomSound, Instrument>();
 
+/** A sampler playing a sound: each note a part of the recording, at the speed its pitch asks for. */
+function samplerFor(sample: Sample, buffer: AudioBuffer): Instrument {
+  return {
+    id: SAMPLER_INSTRUMENT,
+    name: "Sampler",
+    group: "Synths",
+    icon: ICONS.sampler,
+    kind: "keys",
+    startVoice(ctx, destination, pitch, velocity, when) {
+      const at = sampleNote(sample, pitch);
+      if (!at || at.offset >= buffer.duration) return silentVoice();
+      const p = new Patch(ctx, Math.max(when, ctx.currentTime));
+      const duration = Math.min(at.duration, buffer.duration - at.offset);
+      const source = p.playerPart(buffer, at.offset, duration, at.rate);
+      // A few thousandths of a second to come in and to go, so a cut never clicks.
+      const amp = p.envelope(1, 0.004, 1, 1);
+      const seconds = duration / at.rate;
+      amp.gain.setValueAtTime(1, p.start + Math.max(0.005, seconds - 0.012));
+      amp.gain.linearRampToValueAtTime(0, p.start + seconds);
+      const level = p.gain(LEVEL.sampler * velocityGain(velocity));
+      source.connect(amp).connect(level);
+      return makeVoice(ctx, destination, p.parts(level, 0.03, sample.whole ? { oneShot: true } : {}));
+    },
+  };
+}
+/** Samplers made, once per settings object and sound. */
+const samplers = new WeakMap<Sample, { buffer: AudioBuffer; made: Instrument }>();
+
 /**
  * The instrument a track plays: its built-in instrument, or — for "Your own sound" — one made from the track's own
  * settings. Everything that starts a track's notes asks this.
  */
-export function instrumentFor(track: { instrument: string; sound?: CustomSound }): Instrument {
+export function instrumentFor(track: { instrument: string; sound?: CustomSound; sample?: Sample }, sounds?: (audioId: string) => { buffer: AudioBuffer } | undefined): Instrument {
+  if (track.instrument === SAMPLER_INSTRUMENT) {
+    const buffer = track.sample && sounds?.(track.sample.audioId)?.buffer;
+    if (!track.sample || !buffer) return instrumentById(SAMPLER_INSTRUMENT);
+    const kept = samplers.get(track.sample);
+    if (kept && kept.buffer === buffer) return kept.made;
+    const made = samplerFor(track.sample, buffer);
+    samplers.set(track.sample, { buffer, made });
+    return made;
+  }
   if (track.instrument !== CUSTOM_INSTRUMENT || !track.sound) return instrumentById(track.instrument);
   let made = customs.get(track.sound);
   if (!made) {

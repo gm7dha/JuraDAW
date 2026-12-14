@@ -258,7 +258,7 @@ export class Transport {
       const clip = clips.get(note.clipId);
       const shaped = clip && clip.kind === "midi" ? shapedInput(ctx, input, clip, clip.length, note.clipBeat, note.clipBeat + note.lengthBeats, (b) => timeOf(clip.start + b)) : null;
       const seconds = beatsToSeconds(note.lengthBeats, this.bpm);
-      const voice = instrumentFor(track).startVoice(ctx, shaped ?? input, note.pitch, note.velocity, when, seconds);
+      const voice = instrumentFor(track, (id) => this.host.sound(id)).startVoice(ctx, shaped ?? input, note.pitch, note.velocity, when, seconds);
       voice.stop(Math.max(when, now) + seconds);
       this.track(voice, shaped);
     }

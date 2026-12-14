@@ -10,6 +10,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { instrumentById } from "../audio/instruments";
 import * as edits from "../model/edits";
 import { ALL_KEYS, chordAt, keyWords, pitchInKey } from "../model/songParts";
+import { SAMPLER_INSTRUMENT, sliceName } from "../model/sampler";
 import { useStore } from "../model/store";
 import { DRUM_PITCHES, isBlackKey, pitchName } from "../model/time";
 import { MIN_LENGTH, type MidiClip, type Note, type Song, type Track } from "../model/types";
@@ -99,7 +100,8 @@ export function PianoRoll() {
     );
   }
   const drums = instrumentById(track.instrument).kind === "drums";
-  const kind = drums ? "drums" : "keys";
+  // A chopped sound is played like a drum kit, so it opens the way drums do.
+  const kind = drums || (track.instrument === SAMPLER_INSTRUMENT && (track.sample?.slices ?? 0) > 0) ? "drums" : "keys";
   const switcher = (
     <ViewSwitch
       view={views[kind]}
@@ -172,13 +174,13 @@ function Roll({ song, clip, track, selectedNoteIds, tool, snap, switcher }: Roll
   };
   /** The rows from the top down: each is a pitch. */
   const rows = useMemo(() => {
-    if (!drums) return Array.from({ length: HIGH - LOW + 1 }, (_, i) => ({ pitch: HIGH - i, name: pitchName(HIGH - i) }));
+    if (!drums) return Array.from({ length: HIGH - LOW + 1 }, (_, i) => ({ pitch: HIGH - i, name: (track.sample && track.instrument === SAMPLER_INSTRUMENT ? sliceName(track.sample, HIGH - i) : null) ?? pitchName(HIGH - i) }));
     // The kit's drums by name, plus any other pitches the clip happens to hold (from a MIDI file).
     const known = DRUM_PITCHES.map((d) => ({ pitch: d.pitch, name: d.name }));
     const extra = [...new Set(clip.notes.map((n) => n.pitch))].filter((p) => !known.some((k) => k.pitch === p)).sort((a, b) => b - a);
     return [...known, ...extra.map((p) => ({ pitch: p, name: pitchName(p) }))];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drums, drums ? clip.notes.map((n) => n.pitch).join() : ""]);
+  }, [drums, drums ? clip.notes.map((n) => n.pitch).join() : "", track.sample, track.instrument]);
   const rowH = drums ? DRUM_ROW : PIANO_ROW;
   const keysW = drums ? DRUM_KEYS_W : PIANO_KEYS_W;
   const rowOfPitch = useMemo(() => new Map(rows.map((r, i) => [r.pitch, i])), [rows]);

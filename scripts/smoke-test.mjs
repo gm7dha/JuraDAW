@@ -659,6 +659,53 @@ try {
   const soundInFile = JSON.parse(withSound.bytes.toString("utf8")).sounds?.[info.id];
   expect(typeof soundInFile === "string" && Buffer.from(soundInFile, "base64").toString("ascii", 0, 4) === "RIFF", "the sound inside the saved file, as a WAV");
 
+  begin("the sampler: a sound chopped onto the keys, played from the step sequencer");
+  await closeToasts();
+  {
+    const stepsBefore = await get("s.history.past.length");
+    await page.locator(`[data-clip="${soundClip.id}"]`).click({ button: "right" });
+    await page.click(".bed-menu button:has-text('Chop it onto the keys')");
+    await until("s.history.present.tracks.length === 4", "a sampler track made from the sound clip");
+    const sampler = (await song()).tracks.find((t) => t.instrument === "sampler");
+    expect(sampler.sample.audioId === info.id && sampler.sample.slices === 8 && sampler.name === `${soundClip.name} (chopped)`, `the sampler playing the clip's sound in 8 slices (${JSON.stringify(sampler.sample)})`);
+    expect((await get("s.history.past.length")) === stepsBefore + 1, "one undo step");
+    expect((await get("s.selectedTrackId")) === sampler.id && (await get("s.bottomPanel")) === "keys", "the new track picked and the Keys open to play it");
+    await page.waitForSelector(".side-panel .sampler-wave path");
+    expect((await page.locator(".side-panel .sampler-wave line").count()) === 7, "the sound drawn in the track's settings, cut into 8 slices");
+    // A clip on it, in the step sequencer: its rows are the slices.
+    await page.evaluate(([id]) => {
+      const st = window.juradawStore.getState();
+      const clip = st.addMidiClip(id, 0, 4);
+      window.juradawStore.getState().editClip(clip);
+    }, [sampler.id]);
+    await page.waitForSelector(".steps-grid");
+    expect((await page.locator(".steps-name").first().textContent()) === "Slice 1" && (await page.locator(".steps-name").count()) === 8, "the slices as the grid's rows");
+    await page.locator('.step[data-step="48:0"]').click();
+    await page.locator('.step[data-step="50:4"]').click();
+    await until(`s.history.present.clips.some((c) => c.trackId === "${sampler.id}" && c.notes.length === 2)`, "two slices placed on the grid");
+    await page.evaluate((id) => {
+      const s = window.juradawStore.getState();
+      for (const t of s.history.present.tracks) if (t.id !== id && !t.mute) s.updateTrack(t.id, { mute: true });
+      s.setLoop({ on: false });
+      s.setCursor(0);
+    }, sampler.id);
+    await page.keyboard.press("Space");
+    await until("s.playing", "playing the slices");
+    await until(`engine.level("${sampler.id}") > 0.05`, "the chopped sound heard");
+    await page.keyboard.press("Space");
+    await until("!s.playing", "playing to stop");
+    // Played on the keys instead.
+    await page.click('.side-panel [aria-label="How the sound is played"] button:has-text("On the keys")');
+    await until(`s.history.present.tracks.find((t) => t.id === "${sampler.id}").sample.slices === 0`, "the sound played on the keys instead");
+    // Take it all away again, so the rest of the test finds the song as it was.
+    await page.evaluate(([id, steps]) => {
+      const s = window.juradawStore.getState();
+      s.jumpHistory(steps - s.history.past.length);
+    }, [sampler.id, stepsBefore]);
+    await until("s.history.present.tracks.length === 3 && !s.history.present.tracks.some((t) => t.mute)", "the song as it was before the sampler");
+    await closeToasts();
+  }
+
   begin("rename a clip from its right-click menu");
   await closeToasts();
   await scrollHome();

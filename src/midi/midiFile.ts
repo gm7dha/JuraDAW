@@ -84,6 +84,7 @@ const PROGRAM_OF: Record<string, number> = {
   "glass-pad": 92,
   chiptune: 80,
   custom: 81,
+  sampler: 0,
 };
 
 /** The nearest of JuraDAW's instruments to a General MIDI one; a piano when nothing is near (or the file doesn't say). */

@@ -206,7 +206,7 @@ class WebAudioEngine implements Engine {
     const track = this.instrumentTrack(trackId);
     const input = this.mixer?.input(trackId);
     if (!this.ctx || !track || !input || this.ctx.state !== "running") return null;
-    const voice = instrumentFor(track).startVoice(this.ctx, input, pitch, velocity, this.ctx.currentTime);
+    const voice = instrumentFor(track, getSound).startVoice(this.ctx, input, pitch, velocity, this.ctx.currentTime);
     this.liveVoices.add(voice);
     voice.onended = () => this.liveVoices.delete(voice);
     if (this.liveVoices.size > MOST_LIVE_VOICES) {

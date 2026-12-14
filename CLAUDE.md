@@ -177,6 +177,24 @@
   bars, kept per kind in localStorage `juradaw.editorView` (drums open in Steps, the rest in Notes). Claude:
   add_notes takes `steps` {pitch or drum: "x...X..o"} and `step`.
 
+- v0.11 the sampler: instrument "sampler" (after "custom" in the Synths; silent until it has a sound) with Track
+  `sample?: Sample` {audioId — one of Song.audio —, start/end in seconds, root (the key that plays it as it is),
+  slices 0 | 4 | 8 | 16, whole (notes play the whole sound/slice: a one-shot voice)}. Pure `src/model/sampler.ts`
+  (`SAMPLER_INSTRUMENT`, `SLICE_BASE` 48 = C3, `SLICE_CHOICES`, `wholeSample`, `cleanSample` — against the song's
+  audio —, `sameSample`, `sampleNote` — offset, duration, rate 2^((pitch−root)/12), or a slice a key from C3 at rate
+  1 —, `sliceName`, `samplerSoundIds`, **`soundsInUse`** — clips' and samplers' sounds: `tidyAudio` and parseSong keep
+  both). edits `sample` patch and `samplerFromClip(song, clipId, slices)` (a track after the clip's, playing the part
+  the clip plays, "<clip> (sampler)"/"(chopped)"). parseSong reads a sample once the sounds are known (each track
+  paired with its own file entry) and leaves out one whose sound the file hasn't got. Sound: `instrumentFor(track,
+  sounds)` — callers pass their sound lookup (transport's host, render's `sound`, the engine's `getSound`) — gives
+  `samplerFor(sample, buffer)` (Patch `playerPart`, a few ms in and out, cached per sample object and buffer);
+  LEVEL.sampler measured so a normal-strength note is as loud as the recording. UI: a sound clip's right-click menu
+  "Play this sound on the keys" / "Chop it onto the keys (8 slices)" (`makeSampler` in TracksView: one undo step,
+  selects it, opens the Keys); SidePanel `SamplerSettings` (sound, picture with slice lines, On the keys / Chopped,
+  slices, the key it plays as it is on, Starts at / Ends at, Play all of it); `stepRows(…, sample)` and the note
+  editor name the slices; a chopped sampler opens in Steps like drums. Claude: describe_song says it, add_track refuses
+  "sampler" (the user makes one from a clip), the guide explains the slice keys.
+
 - **Nothing is ever put on top of a clip that's already there** (two clips in one place hide each other and both
   play). The store keeps to it wherever it places something itself: `addFromLibrary` (below), `addTake` (a take that
   would lie on a clip keeps its place in time and goes on a new track like its own — same instrument and settings —
@@ -237,7 +255,7 @@
   edits and tempo changes are heard while it plays and a loop goes round without a gap; stops by itself when the song
   runs out), `schedule.ts` (pure: `notesBetween`, `audioClipsBetween`, `audibleTracks` — mute and solo —,
   `nextLoopWindow`, `playEndBeat`), `instruments.ts` (`INSTRUMENTS`: piano, felt-piano, electric-piano, organ, strings,
-  pad, choir, cello, glass-pad, clavinet, accordion, guitar, harp, kalimba, marimba, flute, brass, vibraphone, music-box, steel-drum, bass, synth-bass, sub-bass, growl-bass, bass-808, lead, supersaw, wobble, pluck, bells, chiptune, sweep, custom — each a recipe that builds one note from oscillators, noise and filters, levels
+  pad, choir, cello, glass-pad, clavinet, accordion, guitar, harp, kalimba, marimba, flute, brass, vibraphone, music-box, steel-drum, bass, synth-bass, sub-bass, growl-bass, bass-808, lead, supersaw, wobble, pluck, bells, chiptune, sweep, custom, sampler — each a recipe that builds one note from oscillators, noise and filters, levels
   matched by measuring — and drums; `instrumentById` falls back to the piano), `drums.ts` (the kit, every hit made on
   the spot), `patch.ts` + `voice.ts` (building one note, and letting go of it without a click), `pluck.ts` (pure
   Karplus–Strong), `metronome.ts` (the click, also the count-in), `record.ts` (the microphone with the browser's
@@ -361,7 +379,7 @@
   and 1024 px — at 1280 also with the "Notes on" button showing.
 - Tests (`tests/*.test.ts`, Vitest, pure code only — each file stands alone): time, edits, document (also keep and
   the changelog reader), historyClipboard, store, midiFile, library, audioSchedule (schedule, loop windows, takes,
-  mixer sums), audioWav (WAV and the plucked string), shaping (effects, fades, sweeps, the harmoniser, their curves and files), automation (lines, their edits and files), songParts (key, sections, finishing touches), recent (recent songs, a section's end), sound (Your own sound), steps (the step sequencer), appHelpers (songUi — snap words, bars and beats, the loop strip, the panel's height,
+  mixer sums), audioWav (WAV and the plucked string), shaping (effects, fades, sweeps, the harmoniser, their curves and files), automation (lines, their edits and files), songParts (key, sections, finishing touches), recent (recent songs, a section's end), sound (Your own sound), steps (the step sequencer), sampler (samples, sampler tracks from clips, kept sounds), appHelpers (songUi — snap words, bars and beats, the loop strip, the panel's height,
   which toasts show, clips over others, export words —, `gridFor`, `visibleBeats`, `edgeSpeed`, keysState, popupGuard,
   prefs), easterEgg, and the Claude extension's (liveProtocol, liveRelay, liveLink, mcpTools — these use Node's
   files, http and WebSocket). Pure logic lives outside React and gets a test; the sound itself is checked by the
@@ -381,7 +399,7 @@
   song plus its 2.5 s tail, not silent), an export stopped part-way (no file saved), a MIDI export (MThd, a track
   each), Save → New → Open (the same song back), Open and a dropped file asking first when there are unsaved changes
   (no: the song stays; yes: it opens), a WAV it makes itself imported as a clip (waveform drawn, and inside the saved
-  file), a clip renamed on the clip, undo/redo/History, a clip dragged to the edge (the view scrolls), a reload (the
+  file) and then chopped onto the keys from its right-click menu (a sampler track, its slices as the step grid's rows, heard playing, then On the keys), a clip renamed on the clip, undo/redo/History, a clip dragged to the edge (the view scrolls), a reload (the
   song, its sound and the count-in kept in the browser), an automation line drawn, moved, a point taken away and cleared, the harmoniser switched on, changed and off, the acoustic instruments, Squeeze/Sway/Swirl/Swing, the band filter and the filter wobble heard while playing, sections named, clicked and deleted on the ruler, the key chosen and a chord drawn in the editor, the song's squeeze, a section looped, the newest instruments and Your own sound shaped from a preset and heard, New keeping the song in Recent and Recent opening it again with its recording, a pretend MIDI keyboard that the page must not ask the
   browser for until "Connect a MIDI keyboard" is pressed (and must reconnect by itself after a reload), dark mode,
   Help, What's new, and the bars fitting at 1024 and 1280 px. It fails on any console

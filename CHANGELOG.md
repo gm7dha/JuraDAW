@@ -6,6 +6,21 @@ newer things won't open in an older version until those things are back).
 
 The point in the history for each version is the commit shown (see https://github.com/gm7dha/JuraDAW/commits/main).
 
+## v0.11 — The sampler
+
+- **Play any sound on the keys**: right-click a recording or sound file's clip and choose **Play this sound on the
+  keys**. A new Sampler track plays it: the key it plays as it is on (middle C unless you choose another — pick the note
+  you sang, and the keys play in tune), higher keys faster and higher, lower keys slower and lower. Record yourself
+  singing "ooh", and play chords with it.
+- **Chop it onto the keys**: choose **Chop it onto the keys** instead, and the sound is cut into equal slices — 4, 8
+  or 16 — one a key from C3 up. Play them on the Keys, or put them in a new order in the step sequencer, where its rows
+  are named Slice 1, Slice 2… Great for drum loops and spoken or sung phrases.
+- **The sampler's settings**, in the track's panel: which of the song's sounds it plays (with a picture of it and its
+  slices), On the keys or Chopped, the key it plays as it is on, where in the sound it starts and ends, and **Play all
+  of it** (each note plays the whole sound or slice, however short).
+- A sound a sampler plays stays with the song (and in the saved file) even if the clip it came from is deleted.
+- Claude can write notes for a sampler track and knows which keys play which slices.
+
 ## v0.10 — The step sequencer
 
 - **Steps**: the note editor has a new way of seeing a clip — a grid of boxes, a row for each drum (or each note of
