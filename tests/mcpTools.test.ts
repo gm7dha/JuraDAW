@@ -386,3 +386,26 @@ describe("the sampler", () => {
     expect(await bad(s, "add_track", { instrument: "sampler" })).toMatch(/right-click a sound clip/);
   });
 });
+
+describe("arranging", () => {
+  it("repeats and deletes sections, inserts and deletes bars, and loosens a clip up", async () => {
+    const { s } = session();
+    await ok(s, "add_track", { instrument: "piano", name: "Keys" });
+    await ok(s, "add_clip", { track: "Keys", start_bar: 1, bars: 2, notes: [{ pitch: "C4", start: 0 }, { pitch: "E4", start: 1 }, { pitch: "G4", start: 2 }] });
+    await ok(s, "add_clip", { track: "Keys", start_bar: 3, bars: 2, notes: [{ pitch: "A4", start: 0 }] });
+    await ok(s, "set_song", { sections: [{ bar: 1, name: "Verse" }, { bar: 3, name: "Chorus" }] });
+    expect(await ok(s, "arrange", { action: "repeat_section", section: "chorus" })).toMatch(/"Chorus" now plays twice \(2 bars/);
+    expect(s.song.clips.map((c) => c.start).sort((a, b) => a - b)).toEqual([0, 8, 16]);
+    expect(s.song.sections!.map((x) => x.name)).toEqual(["Verse", "Chorus", "Chorus 2"]);
+    await ok(s, "arrange", { action: "insert_bars", bar: 3, bars: 2 });
+    expect(s.song.clips.map((c) => c.start).sort((a, b) => a - b)).toEqual([0, 16, 24]);
+    await ok(s, "arrange", { action: "delete_bars", bar: 3, bars: 2 });
+    await ok(s, "arrange", { action: "delete_section", section: "Chorus 2" });
+    expect(s.song.clips.map((c) => c.start).sort((a, b) => a - b)).toEqual([0, 8]);
+    expect(await bad(s, "arrange", { action: "repeat_section", section: "Bridge" })).toMatch(/no section called "Bridge".*"Verse", "Chorus"/);
+    const before = midi(s).find((c) => c.start === 0)!.notes.map((n) => [n.start, n.velocity]);
+    expect(await ok(s, "edit_clip", { track: "Keys", clip: 1, loosen_up: true })).toMatch(/loosened up/);
+    const after = midi(s).find((c) => c.start === 0)!.notes.map((n) => [n.start, n.velocity]);
+    expect(after).not.toEqual(before);
+  });
+});

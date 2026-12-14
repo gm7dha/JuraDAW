@@ -462,6 +462,27 @@ try {
     await page.click(".bed-menu button:has-text('Loop this section')");
     await until("s.history.present.loop.on && s.history.present.loop.start === 0 && s.history.present.loop.end === 16", "a section looped, up to the next one");
     await page.evaluate(() => window.juradawStore.getState().setLoop({ on: false }));
+    // Arranging: the first section repeated (everything after it moves along), then undone; an empty bar made, then undone.
+    {
+      const before = await song();
+      const stepsBefore = await get("s.history.past.length");
+      await page.locator('.section-flag:has-text("Opening")').click({ button: "right" });
+      await page.click(".bed-menu button:has-text('Repeat this section')");
+      await until(`s.history.present.sections?.some((x) => x.name === "Opening 2" && x.beat === 16)`, "the section repeated straight after itself, named Opening 2");
+      const after = await song();
+      expect(after.clips.length > before.clips.length && after.sections.find((x) => x.name === "Verse").beat === 32, "its clips copied and the next section moved along by four bars");
+      expect((await get("s.history.past.length")) === stepsBefore + 1, "one undo step");
+      await closeToasts();
+      await page.keyboard.press("Control+z");
+      await until(`s.history.present.clips.length === ${before.clips.length} && !s.history.present.sections.some((x) => x.name === "Opening 2")`, "undo putting the song back");
+      const [x, y] = await rulerPoint(4.5);
+      await page.mouse.click(x, y, { button: "right" });
+      await page.click(".bed-menu button:has-text('Insert an empty bar before bar 2')");
+      await until(`s.history.present.sections.find((x) => x.name === "Verse").beat === 20`, "an empty bar made: what came after moved along a bar");
+      await closeToasts();
+      await page.keyboard.press("Control+z");
+      await until(`s.history.present.sections.find((x) => x.name === "Verse").beat === 16`, "and undone");
+    }
     await page.locator('.section-flag:has-text("Verse")').click({ button: "right" });
     await page.click(".bed-menu button:has-text('Delete the name')");
     await until("s.history.present.sections?.length === 1", "a section's name taken away");
@@ -486,6 +507,12 @@ try {
     expect((await get("s.history.past.length")) === steps + 1, "the chord one undo step");
     await page.keyboard.press("Control+z");
     await until(`s.history.present.clips.find((c) => c.id === "${clipId}").notes.length === ${before}`, "undo taking the chord away");
+    // Loosen up: the notes a touch uneven, in one step, and undone.
+    const tight = JSON.stringify((await song()).clips.find((c) => c.id === clipId).notes.map((n) => [n.start, n.velocity]));
+    await page.click('.roll-bar button:has-text("Loosen up")');
+    await until(`JSON.stringify(s.history.present.clips.find((c) => c.id === "${clipId}").notes.map((n) => [n.start, n.velocity])) !== ${JSON.stringify(tight)}`, "Loosen up making the notes a touch uneven");
+    await page.keyboard.press("Control+z");
+    await until(`JSON.stringify(s.history.present.clips.find((c) => c.id === "${clipId}").notes.map((n) => [n.start, n.velocity])) === ${JSON.stringify(tight)}`, "and undo making them tight again");
     await page.click('.roll-bar button:has-text("Chords")');
   }
   await page.evaluate(() => {

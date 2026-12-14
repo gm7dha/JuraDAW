@@ -14,6 +14,7 @@ import { useStore } from "../model/store";
 import { AUTO_PARAMS } from "../model/automation";
 import * as edits from "../model/edits";
 import { nextSectionName, sectionEnd } from "../model/songParts";
+import { deleteBars, insertBars, repeatBars } from "../model/arrange";
 import type { AutoPoint, Clip, Song, Track } from "../model/types";
 import { addTrackOf, NEW_TRACKS } from "./addTracks";
 import { ContextMenu, type MenuEntry } from "./ContextMenu";
@@ -261,6 +262,35 @@ function Timeline() {
     const now = s.history.present;
     s.commit(edits.setSections(now, (now.sections ?? []).filter((x) => Math.abs(x.beat - beat) > 1e-6)));
   };
+  /** A section repeated straight after itself, or deleted with its bars (one undo step, with a message). */
+  const arrangeSection = (beat: number, what: "repeat" | "delete") => {
+    const s = useStore.getState();
+    const now = s.history.present;
+    const section = now.sections?.find((x) => Math.abs(x.beat - beat) < 1e-6);
+    const end = sectionEnd(now, beat);
+    const bars = Math.round((end - beat) / beatsPerBar);
+    const next = what === "repeat" ? repeatBars(now, beat, end) : deleteBars(now, beat, end);
+    if (next === now) {
+      s.toast(what === "repeat" ? "There's no room to repeat that section (the song would be too long, or have too many clips)." : "Nothing to delete there.", "error");
+      return;
+    }
+    s.commit(next);
+    s.toast(what === "repeat" ? `"${section?.name ?? "The section"}" now plays twice: ${bars} ${bars === 1 ? "bar" : "bars"} copied straight after it, and the rest of the song moved along.` : `Deleted "${section?.name ?? "the section"}" — ${bars} ${bars === 1 ? "bar" : "bars"} — and closed the gap.`, "success");
+  };
+  /** Empty bars made, or bars taken out, across every track (one undo step, with a message). */
+  const arrangeBars = (what: "insert" | "delete", at: number, beats: number) => {
+    const s = useStore.getState();
+    const now = s.history.present;
+    const next = what === "insert" ? insertBars(now, at, beats) : deleteBars(now, at, at + beats);
+    if (next === now) {
+      s.toast(what === "insert" ? "There's no room for more bars (the song would be too long)." : "Nothing to delete there.", what === "insert" ? "error" : "info");
+      return;
+    }
+    s.commit(next);
+    const bars = Math.round(beats / beatsPerBar);
+    const bar = Math.round(at / beatsPerBar) + 1;
+    s.toast(what === "insert" ? `Made room: ${bars} empty ${bars === 1 ? "bar" : "bars"} from bar ${bar}, on every track.` : `Deleted bar ${bar} on every track and closed the gap.`, "success");
+  };
   /** Loop a section: from its start to the next section's (or to the end of the song, on a bar line). */
   const loopSection = (beat: number) => {
     const s = useStore.getState();
@@ -273,7 +303,18 @@ function Timeline() {
     const r = e.currentTarget.getBoundingClientRect();
     const beat = Math.max(0, (e.clientX - r.left) / ppb);
     const bar = Math.floor(beat / beatsPerBar + 1e-9) + 1;
-    setMenu({ x: e.clientX, y: e.clientY, entries: [{ label: `Name a part of the song from bar ${bar}`, act: () => addSection(beat) }] });
+    const at = (bar - 1) * beatsPerBar;
+    setMenu({
+      x: e.clientX,
+      y: e.clientY,
+      entries: [
+        { label: `Name a part of the song from bar ${bar}`, act: () => addSection(beat) },
+        "line",
+        { label: `Insert an empty bar before bar ${bar}`, act: () => arrangeBars("insert", at, beatsPerBar) },
+        { label: `Insert 4 empty bars before bar ${bar}`, act: () => arrangeBars("insert", at, 4 * beatsPerBar) },
+        { label: `Delete bar ${bar}`, act: () => arrangeBars("delete", at, beatsPerBar) },
+      ],
+    });
   };
   const sectionMenu = (e: React.MouseEvent, beat: number) => {
     e.preventDefault();
@@ -284,6 +325,10 @@ function Timeline() {
       entries: [
         { label: "Play from here", act: () => seek(beat) },
         { label: "Loop this section", act: () => loopSection(beat) },
+        "line",
+        { label: "Repeat this section (it plays twice)", act: () => arrangeSection(beat, "repeat") },
+        { label: "Delete this section and its bars", act: () => arrangeSection(beat, "delete") },
+        "line",
         { label: "Rename", act: () => setRenamingSection(beat) },
         { label: "Delete the name", act: () => removeSection(beat) },
       ],

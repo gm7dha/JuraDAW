@@ -10,8 +10,9 @@ import { AUTO_NAMES, AUTO_PARAMS, MOST_POINTS, lineOf } from "../model/automatio
 import * as edits from "../model/edits";
 import { SAMPLER_INSTRUMENT, SLICE_BASE } from "../model/sampler";
 import { CUSTOM_INSTRUMENT, SOUND_PRESETS, SOUND_WAVES, soundOf, soundWords } from "../model/sound";
-import { MOST_SECTIONS, finishOf, keyWords } from "../model/songParts";
+import { MOST_SECTIONS, finishOf, keyWords, sectionEnd } from "../model/songParts";
 import { STEP_CHOICES, stepsToNotes } from "../model/steps";
+import { deleteBars, insertBars, loosened, repeatBars } from "../model/arrange";
 import { KEYS } from "../library/theory";
 import { ARP_STYLES, HARMONY_STYLES, WOBBLE_RATES, arpRateWords, wobbleRateWords, clipGain, effectsOf, filterIsOn } from "../model/shaping";
 import { DRUM_PITCHES, clipEnd, clipLength, drumName, pitchName, songLength, timeText, beatsToSeconds } from "../model/time";
@@ -45,6 +46,7 @@ export const FORMAT_GUIDE = `How JuraDAW songs work:
 - "custom" is Your own sound: a simple synth shaped by "sound" {"preset", "wave", "brightness", "fade_in", "hold", "ring_on", "thickness", "bass_layer", "vibrato"} on add_track/edit_track — start from a preset and change a setting or two.
 - Any track can have a "harmoniser" {"voices": "below" | "fifth" | "major" | "minor" | "wide", "volume": 0–100}: copies of its sound at other pitches, a fixed step away, sung along with it — the stacked-voice sound of Bon Iver on a recorded voice, or a big octave sound on a lead. "major" and "minor" add chords, so pick the one that matches the song's key. null switches it off.
 - The song can have a key (set_song "key": "A minor"), named sections along the ruler (set_song "sections": [{"bar": 1, "name": "Intro"}, …] — name the parts of any song you write, it helps the user find their way round) and finishing touches on the whole mix ("finish": {"bass", "treble", "squeeze"} — a little squeeze, 20–40, makes a finished song sound fuller).
+- To arrange a song, name its sections (set_song "sections") and use "arrange": repeat_section (e.g. the chorus again), delete_section, insert_bars, delete_bars — every track moves together, nothing lies on top of anything. edit_clip "loosen_up": true makes a drawn part less robotic.
 - Automation (set_automation): a line drawn over the song moves a track's "volume", "filter" (its cutoff) or "pan" as the song plays — for a fade-out at the end, a filter opening over a build, or a sound drifting from side to side. Unlike a clip's filter_sweep, a line can cross many clips. A clip's own sweep wins over the filter line while that clip plays.
 - The "sweep" instrument is a rush of noise for builds: a note from C4 up rises and swells for as long as the note lasts (a 4-bar note = a 4-bar build; higher notes end higher); a note below C4 falls and dies away.
 - Drum kits: "drums" (an ordinary kit), "drums-808" (trap and hip-hop: booming kick, snappy snare, ticking hats) and "drums-electro" (house, techno, drum and bass). "bass-808" is the long, gliding bass of trap. The library has trap, house, techno, drum-and-bass and lo-fi beats and a build-up.
@@ -642,6 +644,46 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "arrange",
+    title: "Arrange the song: repeat, delete or make room",
+    description:
+      'Change the song\'s length on every track at once — clips, automation lines and section names all move together: "repeat_section" (the named section plays twice, the rest moves later), "delete_section" (its bars are taken out and the gap closed), "insert_bars" (empty bars before bar N), "delete_bars" (bars N onwards taken out). One step: undo takes it back.',
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: { type: "string", enum: ["repeat_section", "delete_section", "insert_bars", "delete_bars"] },
+        section: { type: "string", description: "For repeat_section / delete_section: the section's name (see describe_song)." },
+        bar: { type: "number", description: "For insert_bars / delete_bars: the bar, from 1." },
+        bars: { type: "number", description: "For insert_bars / delete_bars: how many bars (1 if left out)." },
+      },
+      required: ["action"],
+    },
+    run(s, a) {
+      noExtras(a, ["action", "section", "bar", "bars"], "arrange");
+      const action = oneOf(a.action, ["repeat_section", "delete_section", "insert_bars", "delete_bars"] as const, "action");
+      const song = s.song;
+      const bpb = song.beatsPerBar;
+      let next: Song;
+      let words: string;
+      if (action === "repeat_section" || action === "delete_section") {
+        const name = text(a.section, "section");
+        const section = song.sections?.find((x) => x.name.toLowerCase() === name.trim().toLowerCase());
+        if (!section) throw new InputError(`There's no section called "${name}". ${song.sections?.length ? `The sections are: ${song.sections.map((x) => `"${x.name}"`).join(", ")}.` : "Name the song's sections first with set_song."}`);
+        const end = sectionEnd(song, section.beat);
+        next = action === "repeat_section" ? repeatBars(song, section.beat, end) : deleteBars(song, section.beat, end);
+        words = action === "repeat_section" ? `"${section.name}" now plays twice (${plural(r6((end - section.beat) / bpb), "bar")} copied straight after it; the rest moved later).` : `Deleted "${section.name}" and its ${plural(r6((end - section.beat) / bpb), "bar")}; the gap is closed.`;
+      } else {
+        const bar = num(a.bar, "bar", { min: 1, max: MOST_BEATS / bpb, integer: true });
+        const bars = a.bars === undefined ? 1 : num(a.bars, "bars", { min: 1, max: 256, integer: true });
+        const at = (bar - 1) * bpb;
+        next = action === "insert_bars" ? insertBars(song, at, bars * bpb) : deleteBars(song, at, at + bars * bpb);
+        words = action === "insert_bars" ? `Made room: ${plural(bars, "empty bar")} from bar ${bar}, on every track.` : `Deleted ${plural(bars, "bar")} from bar ${bar} on every track; the gap is closed.`;
+      }
+      if (next === song || !s.commit(next)) throw new InputError(action === "repeat_section" || action === "insert_bars" ? "There's no room for that: the song would be too long or have too many clips." : "There was nothing there to delete.");
+      return say(words);
+    },
+  },
+  {
     name: "remove_track",
     title: "Remove a track",
     description: "Remove a track and every clip on it.",
@@ -777,12 +819,13 @@ export const TOOLS: ToolDef[] = [
         transpose: { type: "number", description: "Semitones: 12 is an octave up, −12 an octave down." },
         velocity: { type: "number", description: "Every note's velocity, 1–127." },
         tidy_timing: { type: "number", description: "Move note starts onto a grid of this many beats (0.25 = sixteenth notes, 0.5 = eighths, 1 = beats)." },
+        loosen_up: { type: "boolean", description: "true: make the notes a touch uneven in timing and loudness, as a person plays (less robotic)." },
         ...SHAPE_PROPS,
         reverse: { type: "boolean", description: "A recording's clip: true plays it backwards." },
       },
     },
     run(s, a) {
-      noExtras(a, ["clip", "track", "name", "start_bar", "bars", "to_track", "transpose", "velocity", "tidy_timing", "volume", "fade_in", "fade_out", "filter_sweep", "reverse"], "edit_clip");
+      noExtras(a, ["clip", "track", "name", "start_bar", "bars", "to_track", "transpose", "velocity", "tidy_timing", "loosen_up", "volume", "fade_in", "fade_out", "filter_sweep", "reverse"], "edit_clip");
       let song = s.song;
       const clip = clipOf(song, a, "edit_clip");
       const did: string[] = [];
@@ -807,7 +850,7 @@ export const TOOLS: ToolDef[] = [
         if (startBar !== undefined) did.push(`now starts at bar ${barOf(song, start)}`);
         if (bars !== undefined) did.push(`now ${r6(bars)} bars long`);
       }
-      const wantsNotes = a.transpose !== undefined || a.velocity !== undefined || a.tidy_timing !== undefined;
+      const wantsNotes = a.transpose !== undefined || a.velocity !== undefined || a.tidy_timing !== undefined || a.loosen_up !== undefined;
       if (wantsNotes) {
         if (clip.kind !== "midi") throw new InputError(`"${clip.name}" is a recording (sound), not notes, so its notes can't be changed.`);
         const ids = clip.notes.map((n) => n.id);
@@ -825,6 +868,11 @@ export const TOOLS: ToolDef[] = [
           song = edits.quantiseNotes(song, clip.id, ids, num(a.tidy_timing, "tidy_timing (beats)", { min: MIN_LENGTH, max: 16 }));
           did.push("timing tidied");
         }
+        if (bool(a.loosen_up, "loosen_up")) {
+          const now = edits.findMidiClip(song, clip.id);
+          if (now) song = edits.updateNotes(song, clip.id, loosened(now.notes, now.notes.length * 7919 + 1).map((m) => ({ id: m.id, patch: { start: m.start, velocity: m.velocity } })));
+          did.push("loosened up (a touch uneven, as if played)");
+        }
       }
       if (a.reverse !== undefined) {
         if (clip.kind !== "audio") throw new InputError(`"${clip.name}" is notes, not a recording: only recordings can be played backwards. (Write the notes in the other order instead.)`);
@@ -837,7 +885,7 @@ export const TOOLS: ToolDef[] = [
         const now = edits.findClip(song, clip.id);
         did.push(now && shapeWords(now) ? shapeWords(now).slice(2) : "its own volume, fades and sweep taken off");
       }
-      if (!did.length) throw new InputError("edit_clip: say what to change: name, start_bar, bars, to_track, transpose, velocity, tidy_timing, volume, fade_in, fade_out or filter_sweep.");
+      if (!did.length) throw new InputError("edit_clip: say what to change: name, start_bar, bars, to_track, transpose, velocity, tidy_timing, loosen_up, volume, fade_in, fade_out or filter_sweep.");
       if (!s.commit(song)) return say(`Nothing was changed: "${clip.name}" is like that already.`);
       return say(`"${clip.name}": ${did.join(", ")}.`);
     },
