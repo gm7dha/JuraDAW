@@ -21,7 +21,8 @@ const NAMES_W = 104;
 
 export function StepGrid({ song, clip, track, drums, switcher }: { song: Song; clip: MidiClip; track: Track; drums: boolean; switcher: ReactNode }) {
   const [step, setStepLength] = useState(lastStep);
-  const rows = useMemo(() => stepRows(clip, drums, song.key), [clip, drums, song.key]);
+  const sample = track.instrument === "sampler" ? track.sample : undefined;
+  const rows = useMemo(() => stepRows(clip, drums, song.key, sample), [clip, drums, song.key, sample]);
   const count = stepCount(clip, step);
   const perBeat = Math.round(1 / step);
   const perBar = perBeat * song.beatsPerBar;

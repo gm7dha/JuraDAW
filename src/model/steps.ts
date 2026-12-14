@@ -6,7 +6,8 @@
 import * as edits from "./edits";
 import { pitchInKey } from "./songParts";
 import { DRUM_PITCHES, pitchName } from "./time";
-import type { MidiClip, Note, Song, SongKey } from "./types";
+import { SLICE_BASE } from "./sampler";
+import type { MidiClip, Note, Sample, Song, SongKey } from "./types";
 
 /** How long a step is, in beats: a sixteenth note, an eighth note or a triplet eighth. */
 export const STEP_CHOICES: readonly { step: number; name: string }[] = [
@@ -36,12 +37,18 @@ export interface StepRow {
 }
 
 /**
- * The grid's rows, from the top. On a drum kit, its drums by name. Otherwise the notes of the song's key (C major when
+ * The grid's rows, from the top. A chopped sound's slices, in order. On a drum kit, its drums by name. Otherwise the notes of the song's key (C major when
  * none is chosen) over two octaves from the C below middle C, highest first — plus any other pitch the clip holds, so
  * nothing in it is hidden.
  */
-export function stepRows(clip: MidiClip, drums: boolean, key: SongKey | undefined): StepRow[] {
+export function stepRows(clip: MidiClip, drums: boolean, key: SongKey | undefined, sample?: Sample): StepRow[] {
   const held = [...new Set(clip.notes.map((n) => n.pitch))];
+  if (sample && sample.slices > 0) {
+    // A chopped sound: a row for each slice, first at the top, then any other key the clip plays.
+    const slices = Array.from({ length: sample.slices }, (_, i) => ({ pitch: SLICE_BASE + i, name: `Slice ${i + 1}` }));
+    const extra = held.filter((p) => !slices.some((r) => r.pitch === p)).sort((a, b) => b - a);
+    return [...slices, ...extra.map((p) => ({ pitch: p, name: pitchName(p) }))];
+  }
   if (drums) {
     const extra = held.filter((p) => !DRUM_PITCHES.some((d) => d.pitch === p)).sort((a, b) => b - a);
     return [...DRUM_PITCHES.map((d) => ({ pitch: d.pitch, name: d.name })), ...extra.map((p) => ({ pitch: p, name: pitchName(p) }))];

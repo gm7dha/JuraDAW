@@ -12,11 +12,13 @@ import { INSTRUMENTS, instrumentById } from "../audio/instruments";
 import { AUTO_NAMES, AUTO_PARAMS, lineOf } from "../model/automation";
 import * as edits from "../model/edits";
 import { finishOf } from "../model/songParts";
+import { SAMPLER_INSTRUMENT, SLICE_BASE, SLICE_CHOICES, wholeSample } from "../model/sampler";
 import { CUSTOM_INSTRUMENT, DEFAULT_SOUND, SOUND_PRESETS, SOUND_WAVES, sameSound, soundOf } from "../model/sound";
 import { ARP_RATES, ARP_STYLES, DEFAULT_ARP, HARMONY_STYLES, WOBBLE_RATES, wobbleRateWords, arpRateWords, clipFades, clipGain, cutoffHz, effectsOf, filterIsOn, hzText, toneWords } from "../model/shaping";
 import { useStore } from "../model/store";
+import { pitchName } from "../model/time";
 import { MAX_BPM, MIN_BPM, MIN_LENGTH, TRACK_COLOURS, type Clip, type CustomSound, type HarmonyStyle, type Song, type Track } from "../model/types";
-import { hear, playheadBeat } from "./engineApp";
+import { hear, peaksOf, playheadBeat, useAudioVersion } from "./engineApp";
 import { Icons, MarkupIcon } from "./icons";
 import { panWords } from "./Mixer";
 import { KeyPicker } from "./PianoRoll";
@@ -499,6 +501,7 @@ function TrackSettings({ song, track }: { song: Song; track: Track }) {
             Instrument <span className="muted">— {instrumentById(track.instrument).name}. Click one to hear it.</span>
           </div>
           {track.instrument === CUSTOM_INSTRUMENT && <CustomSoundSettings track={track} />}
+          {track.instrument === SAMPLER_INSTRUMENT && <SamplerSettings song={song} track={track} />}
           {groups.map((g) => (
             <div key={g.group}>
               <h4 className="library-group">{g.group}</h4>
@@ -544,6 +547,133 @@ function TrackSettings({ song, track }: { song: Song; track: Track }) {
         </button>
       </div>
     </>
+  );
+}
+
+/** The sampler: which sound it plays, the part of it, and whether it's played on the keys or chopped into slices. */
+function SamplerSettings({ song, track }: { song: Song; track: Track }) {
+  const s = useStore.getState;
+  const sample = track.sample;
+  const info = sample ? song.audio.find((a) => a.id === sample.audioId) : undefined;
+  const version = useAudioVersion();
+  const picture = useMemo(() => {
+    if (!sample) return null;
+    const peaks = peaksOf(sample.audioId, 160, sample.start, sample.end);
+    if (!peaks) return null;
+    let top = "";
+    let bottom = "";
+    peaks.forEach((p, i) => {
+      const v = Math.max(0.02, Math.min(1, p));
+      top += `${i ? "L" : "M"}${i} ${(1 - v).toFixed(3)}`;
+      bottom = `L${i} ${(1 + v).toFixed(3)}${bottom}`;
+    });
+    return `${top}${bottom}Z`;
+    // `version`: drawn again once the sound has loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sample, version]);
+  const play = (pitch: number) => window.setTimeout(() => hear(track.id, pitch, 100, 0.8), 30);
+  const seconds = (v: number) => `${v.toFixed(2)} s`;
+  if (!song.audio.length) {
+    return (
+      <p className="panel-hint custom-sound">
+        The sampler plays one of the song's own sounds on the keys. Record something on a sound track, or Import a sound file, then right-click its clip and choose <b>Play this sound on the keys</b>.
+      </p>
+    );
+  }
+  return (
+    <div className="custom-sound sampler">
+      <label className="field">
+        <span>Sound</span>
+        <select
+          value={sample?.audioId ?? ""}
+          aria-label="The sound the sampler plays"
+          onChange={(e) => {
+            const chosen = song.audio.find((a) => a.id === e.target.value);
+            if (!chosen) return;
+            s().updateTrack(track.id, { sample: wholeSample(chosen, sample?.slices ?? 0) });
+            play(sample?.slices ? SLICE_BASE : 60);
+          }}
+        >
+          {!sample && <option value="">Choose a sound…</option>}
+          {song.audio.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name} ({a.seconds.toFixed(1)} s)
+            </option>
+          ))}
+        </select>
+      </label>
+      {sample && info && (
+        <>
+          {picture && (
+            <svg className="sampler-wave" viewBox="0 0 159 2" preserveAspectRatio="none" aria-hidden="true">
+              <path d={picture} />
+              {sample.slices > 0 && Array.from({ length: sample.slices - 1 }, (_, i) => <line key={i} x1={((i + 1) * 159) / sample.slices} x2={((i + 1) * 159) / sample.slices} y1={0} y2={2} />)}
+            </svg>
+          )}
+          <div className="segmented two" role="radiogroup" aria-label="How the sound is played">
+            {([0, 8] as const).map((n) => {
+              const chopped = n > 0;
+              const selected = chopped === sample.slices > 0;
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  className={selected ? "selected" : ""}
+                  title={chopped ? "Cut the sound into equal slices, one a key from C3 up — tap out new rhythms from a loop or a phrase" : "Play the whole sound on any key: higher keys play it faster and higher, lower ones slower and lower"}
+                  onClick={() => {
+                    if (selected) return;
+                    s().updateTrack(track.id, { sample: { slices: n, whole: chopped } });
+                    play(chopped ? SLICE_BASE : 60);
+                  }}
+                >
+                  {chopped ? "Chopped" : "On the keys"}
+                </button>
+              );
+            })}
+          </div>
+          {sample.slices > 0 ? (
+            <label className="field">
+              <span>Slices</span>
+              <select value={sample.slices} aria-label="How many slices" onChange={(e) => s().updateTrack(track.id, { sample: { slices: Number(e.target.value) } })}>
+                {SLICE_CHOICES.map((n) => (
+                  <option key={n} value={n}>
+                    {n} slices, on {pitchName(SLICE_BASE)} to {pitchName(SLICE_BASE + n - 1)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <label className="field">
+              <span>Plays as it is on</span>
+              <select value={sample.root} aria-label="The key that plays the sound as it is" title="The key that plays the sound just as it was recorded: if you sang an A, choose an A so the keys play in tune" onChange={(e) => s().updateTrack(track.id, { sample: { root: Number(e.target.value) } })}>
+                {Array.from({ length: 49 }, (_, i) => 36 + i).map((p) => (
+                  <option key={p} value={p}>
+                    {pitchName(p)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <SliderRow label="Starts at" words={seconds(sample.start)} value={sample.start} min={0} max={info.seconds} step={0.01} usual={0} title="Where in the sound it starts: cut off a gap or a breath at the beginning (double-click for the very start)" make={(sg, v) => edits.updateTrack(sg, track.id, { sample: { start: Math.min(v, sample.end - 0.05) } })} />
+          <SliderRow label="Ends at" words={seconds(sample.end)} value={sample.end} min={0} max={info.seconds} step={0.01} usual={info.seconds} title="Where in the sound it ends (double-click for the very end)" make={(sg, v) => edits.updateTrack(sg, track.id, { sample: { end: Math.max(v, sample.start + 0.05) } })} />
+          <label className="check-row" title="On: every note plays the whole sound (or slice), however short. Off: the sound stops when the note does">
+            <input
+              type="checkbox"
+              checked={sample.whole}
+              onChange={(e) => {
+                s().updateTrack(track.id, { sample: { whole: e.target.checked } });
+                e.currentTarget.blur();
+              }}
+            />
+            <span>
+              Play all of it <span className="muted">— even when a note is let go</span>
+            </span>
+          </label>
+        </>
+      )}
+    </div>
   );
 }
 

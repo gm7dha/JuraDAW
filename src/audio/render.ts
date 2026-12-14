@@ -100,7 +100,7 @@ export async function renderSong(song: Song, sound: (audioId: string) => Sound |
       const clip = clips.get(note.clipId);
       const shaped = clip && clip.kind === "midi" ? shapedInput(ctx, input, clip, clip.length, note.clipBeat, note.clipBeat + note.lengthBeats, (beat) => timeOf(clip.start + beat)) : null;
       const length = beatsToSeconds(note.lengthBeats, song.bpm);
-      instrumentFor(track).startVoice(ctx, shaped ?? input, note.pitch, note.velocity, when, length).stop(when + length);
+      instrumentFor(track, sound).startVoice(ctx, shaped ?? input, note.pitch, note.velocity, when, length).stop(when + length);
     }
     // The pump's dips and the filter sweeps, in time with the song (up to where the mixdown ends: the tail is left alone).
     if (a < to) mixer.scheduleShaping(song, a, Math.min(b, to), timeOf, clipBeats);

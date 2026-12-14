@@ -6,6 +6,7 @@
  */
 import { cleanAutomation } from "./automation";
 import { cleanSound } from "./sound";
+import { cleanSample, soundsInUse } from "./sampler";
 import { cleanFinish, cleanKey, cleanSections } from "./songParts";
 import { cleanArp, cleanFilterWobble, cleanHarmony, cleanFilter, cleanSweep, filterIsOn, tone } from "./shaping";
 import { MAX_BPM, MIN_BPM, MIN_LENGTH, MOST_TRACKS, TRACK_COLOURS } from "./types";
@@ -98,6 +99,7 @@ const INSTRUMENT_LABELS: Record<string, string> = {
   "glass-pad": "Glass pad",
   chiptune: "Chiptune",
   custom: "Your own sound",
+  sampler: "Sampler",
 };
 
 /** The instruments that are drum kits (each key a different drum, as DRUM_PITCHES in time.ts). */
@@ -345,10 +347,15 @@ export function parseSong(raw: unknown): Song | null {
 
   const taken = new Set<string>();
   const tracks: Track[] = [];
+  /** Each track's own entry in the file (for what can only be read once the sounds are known). */
+  const rawOf: unknown[] = [];
   for (const t of s.tracks) {
     if (tracks.length >= MOST_TRACKS) break;
     const track = parseTrack(t, taken, tracks);
-    if (track) tracks.push(track);
+    if (track) {
+      tracks.push(track);
+      rawOf.push(t);
+    }
   }
   const soundIds = new Set<string>();
   const audio = Array.isArray(s.audio) ? s.audio.map((a) => parseAudioInfo(a, soundIds)).filter((a): a is AudioInfo => !!a) : [];
@@ -360,7 +367,13 @@ export function parseSong(raw: unknown): Song | null {
         .map((c) => parseClip(c, taken, trackById, soundById))
         .filter((c): c is Clip => !!c)
     : [];
-  const used = new Set(clips.flatMap((c) => (c.kind === "audio" ? [c.audioId] : [])));
+  // A sampler's sound must be one of the song's (else the sampler is left without one, and is silent).
+  tracks.forEach((t, i) => {
+    const raw = rawOf[i];
+    const sample = t.kind === "instrument" && isObject(raw) ? cleanSample((raw as Record<string, unknown>).sample, audio) : undefined;
+    if (sample) tracks[i] = { ...t, sample };
+  });
+  const used = soundsInUse({ clips, tracks });
   const beatsPerBar = Math.round(within(s.beatsPerBar, 2, 12, DEFAULT_BEATS_PER_BAR));
   return {
     name: text(s.name, DEFAULT_NAME),

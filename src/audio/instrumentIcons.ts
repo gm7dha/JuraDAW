@@ -76,6 +76,8 @@ export const ICONS = {
   chiptune: svg(`<rect x="5" y="15" width="38" height="20" rx="6"/><path d="M13 21v8M9 25h8"/><circle cx="31" cy="27" r="2.2"/><circle cx="36" cy="23" r="2.2"/>`),
   /** Your own sound: three knobs. */
   custom: svg(`<rect x="5" y="9" width="38" height="30" rx="4"/><circle cx="15" cy="21" r="4"/><circle cx="33" cy="21" r="4"/><path d="M15 21l2-3M33 21l-3-1"/><path d="M11 32h26" opacity="0.6"/><circle cx="24" cy="32" r="2" fill="currentColor"/>`),
+  /** The sampler: a sound's wave over keys. */
+  sampler: svg(`<path d="M5 16h4l2-6 3 12 3-9 2 5 3-8 3 12 2-6h4l2-4 3 8 2-4h3"/><rect x="5" y="28" width="38" height="12" rx="2"/><path d="M14 28v12M24 28v12M34 28v12"/>`),
   /** A bell. */
   bells: svg(
     `<path d="M24 6v3"/><path d="M11 34c3-3 4-7 4-13a9 9 0 0 1 18 0c0 6 1 10 4 13z"/><path d="M20.5 39a3.6 3.6 0 0 0 7 0"/><path d="M40 12c1.5 2 2.5 4.5 2.5 7M8 12c-1.5 2-2.5 4.5-2.5 7"/>`,

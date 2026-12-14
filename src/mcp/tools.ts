@@ -8,6 +8,7 @@
 import { FILE_EXTENSION, MOST_BEATS, isDrumKit, newSong, newTrack, readSongFile, songFileText, instrumentLabel } from "../model/document";
 import { AUTO_NAMES, AUTO_PARAMS, MOST_POINTS, lineOf } from "../model/automation";
 import * as edits from "../model/edits";
+import { SAMPLER_INSTRUMENT, SLICE_BASE } from "../model/sampler";
 import { CUSTOM_INSTRUMENT, SOUND_PRESETS, SOUND_WAVES, soundOf, soundWords } from "../model/sound";
 import { MOST_SECTIONS, finishOf, keyWords } from "../model/songParts";
 import { STEP_CHOICES, stepsToNotes } from "../model/steps";
@@ -24,7 +25,7 @@ import { checkFree, fileNameFor, needFolder, say, writeOut, type ToolDef, type T
 export type { ToolDef, ToolResult } from "./toolKit";
 
 /** The built-in instruments (the ids of src/audio/instruments.ts INSTRUMENTS, kept in step by tests/mcpTools). */
-export const INSTRUMENT_IDS = ["piano", "felt-piano", "electric-piano", "organ", "clavinet", "accordion", "strings", "pad", "choir", "cello", "glass-pad", "guitar", "harp", "kalimba", "marimba", "flute", "brass", "vibraphone", "music-box", "steel-drum", "bass", "synth-bass", "sub-bass", "growl-bass", "bass-808", "lead", "supersaw", "wobble", "pluck", "bells", "chiptune", "sweep", "custom", "drums", "drums-808", "drums-electro"] as const;
+export const INSTRUMENT_IDS = ["piano", "felt-piano", "electric-piano", "organ", "clavinet", "accordion", "strings", "pad", "choir", "cello", "glass-pad", "guitar", "harp", "kalimba", "marimba", "flute", "brass", "vibraphone", "music-box", "steel-drum", "bass", "synth-bass", "sub-bass", "growl-bass", "bass-808", "lead", "supersaw", "wobble", "pluck", "bells", "chiptune", "sweep", "custom", "sampler", "drums", "drums-808", "drums-electro"] as const;
 
 /** How songs are described to the tools: sent to Claude with the server's instructions, and by the format_guide tool. */
 export const FORMAT_GUIDE = `How JuraDAW songs work:
@@ -40,6 +41,7 @@ export const FORMAT_GUIDE = `How JuraDAW songs work:
 - Each clip can have its own "volume" (per cent, 100 = as played), "fade_in" and "fade_out" (beats: it swells in / dies away instead of switching on and off) and a "filter_sweep" {"from", "to"} (0–100 as the filter's cutoff): the track's filter moves from one to the other while the clip plays — low to high opens up for a build.
 - More track effects (per cent, off unless set): "squeeze" (a compressor: steadier, punchier), "swirl" (a phaser: a sweeping hollow whoosh), "sway" (swings left and right once a bar), and on instrument tracks "swing" (off-beat notes come late, for a shuffle — eighths, or sixteenths when the clip has notes on them). The filter's "kind" can also be "band" (keeps only a slice around the cutoff: a telephone or small-radio sound). "filter_wobble" {"rate": 2 | 1 | 0.5 | 0.333 | 0.25 (beats for one wobble), "depth": 0–100} opens and closes the filter in time with the song — the dubstep wub (try growl-bass or supersaw with a low filter, rate 0.5 or 0.333).
 - Acoustic instruments: guitar, harp, kalimba, marimba, flute, brass, vibraphone, music-box, steel-drum; also clavinet and accordion (keys), cello and glass-pad (strings and pads), chiptune (retro games-console beeps).
+- "sampler" tracks play one of the song's own recordings, set up by the user (Claude can't make one): on the keys, the note describe_song gives plays it as recorded and others higher or lower; chopped, the notes from C3 up play slices 1, 2, 3… — one a semitone: pitches 48, 49, 50… (C3, C#3, D3…) — good for steps, e.g. {"48": "x...x...", "50": "..x...x."}. Write notes for them like any track.
 - "custom" is Your own sound: a simple synth shaped by "sound" {"preset", "wave", "brightness", "fade_in", "hold", "ring_on", "thickness", "bass_layer", "vibrato"} on add_track/edit_track — start from a preset and change a setting or two.
 - Any track can have a "harmoniser" {"voices": "below" | "fifth" | "major" | "minor" | "wide", "volume": 0–100}: copies of its sound at other pitches, a fixed step away, sung along with it — the stacked-voice sound of Bon Iver on a recorded voice, or a big octave sound on a lead. "major" and "minor" add chords, so pick the one that matches the song's key. null switches it off.
 - The song can have a key (set_song "key": "A minor"), named sections along the ruler (set_song "sections": [{"bar": 1, "name": "Intro"}, …] — name the parts of any song you write, it helps the user find their way round) and finishing touches on the whole mix ("finish": {"bass", "treble", "squeeze"} — a little squeeze, 20–40, makes a finished song sound fuller).
@@ -201,6 +203,10 @@ function effectsWords(track: Track, bpb: number): string {
   if (track.filterWobble) words.push(`filter wobble ${wobbleRateWords(track.filterWobble.rate)}, depth ${pct(track.filterWobble.depth)}`);
   if (track.arp) words.push(`arpeggiator ${track.arp.style}, ${arpRateWords(track.arp.rate)}, ${plural(track.arp.octaves, "octave")}`);
   if (track.instrument === CUSTOM_INSTRUMENT) words.push(`own sound: ${soundWords(soundOf(track))}`);
+  if (track.instrument === SAMPLER_INSTRUMENT) {
+    const sm = track.sample;
+    words.push(!sm ? "sampler with no sound chosen yet (silent)" : sm.slices ? `sampler: a recording chopped into ${sm.slices} slices, played by the notes ${pitchName(SLICE_BASE)}–${pitchName(SLICE_BASE + sm.slices - 1)} (slice 1, 2, 3…)` : `sampler: a recording played on the keys, as recorded on ${pitchName(sm.root)}`);
+  }
   if (track.harmony) words.push(`harmoniser ${track.harmony.style} at ${pct(track.harmony.amount)}`);
   for (const p of AUTO_PARAMS) {
     const line = lineOf(track, p);
@@ -539,6 +545,7 @@ export const TOOLS: ToolDef[] = [
       noExtras(a, ["instrument", "name", "volume", "pan", "reverb", "echo", "drive", "crush", "filter", "wobble", "pump", "bass", "treble", "chop", "arpeggiator", "harmoniser", "squeeze", "sway", "swirl", "swing", "filter_wobble", "sound"], "add_track");
       if (s.song.tracks.length >= MOST_TRACKS) throw new InputError(`A song can have at most ${MOST_TRACKS} tracks. Remove one first, or put this part on a track that's there.`);
       const made = newTrack("instrument", instrumentOf(a.instrument, "instrument"), s.song.tracks);
+      if (made.instrument === SAMPLER_INSTRUMENT) throw new InputError("A sampler plays one of the song's own recordings, so the user makes it in JuraDAW: right-click a sound clip and choose \"Play this sound on the keys\" (or \"Chop it onto the keys\"). Once there, you can write notes for it like any track.");
       const patch = trackPatch(a, "add_track");
       if (patch.name !== undefined && s.song.tracks.some((t) => sameName(t.name, patch.name ?? ""))) throw new InputError(`There's already a track called "${patch.name}". Give this one another name.`);
       const added = edits.updateTrack(edits.addTrack(s.song, made), made.id, patch);

@@ -60,6 +60,23 @@ export interface Track {
   filterWobble?: FilterWobble;
   /** The settings of "Your own sound" (instrument "custom"); left out until one is changed (DEFAULT_SOUND is used). */
   sound?: CustomSound;
+  /** The sampler's sound and how it's played (instrument "sampler"). */
+  sample?: Sample;
+}
+
+/** A sound of the song (a recording or sound file) played as an instrument: on the keys, or chopped into slices. */
+export interface Sample {
+  /** The sound (one of Song.audio). */
+  audioId: string;
+  /** The part of it used, in seconds from its beginning. */
+  start: number;
+  end: number;
+  /** The note the sound plays at as it is (on the keys): higher notes play it faster and higher, lower ones slower. */
+  root: number;
+  /** 0: played on the keys. 4, 8 or 16: chopped into that many equal slices, one a key from C3 up. */
+  slices: number;
+  /** True: each note plays the whole sound (or slice) even if it's let go sooner. False: it stops when the note does. */
+  whole: boolean;
 }
 
 /** "Your own sound": a simple synth made from a few friendly settings, every one 0–1 but the wave. */

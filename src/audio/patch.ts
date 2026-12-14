@@ -51,6 +51,16 @@ export class Patch {
     return source;
   }
 
+  /** Part of a recording, from `offset` seconds for at most `duration` seconds, played `rate` times as fast; started. */
+  playerPart(buffer: AudioBuffer, offset: number, duration: number, rate: number): AudioBufferSourceNode {
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = rate;
+    source.start(this.start, offset, duration);
+    this.sources.push(source);
+    return source;
+  }
+
   gain(value: number): GainNode {
     const gain = this.ctx.createGain();
     gain.gain.value = value;

@@ -739,6 +739,20 @@ function Timeline() {
 const OVER_BY = 17;
 
 /** The right-click menu for the selected clips (the one clicked is among them). `rename` starts typing a new name on the clip itself. */
+/** A sampler track made from a sound clip (one undo step), selected, with the Keys open to play it straight away. */
+export function makeSampler(clipId: string, slices: number): void {
+  const s = useStore.getState();
+  const made = edits.samplerFromClip(s.history.present, clipId, slices);
+  if (!made) {
+    s.toast("There's no room for another track (a song can have 32).", "error");
+    return;
+  }
+  s.commit(made.song);
+  s.selectTrack(made.trackId);
+  s.setBottomPanel("keys");
+  s.toast(slices ? `Chopped into ${slices} slices, one a key from C3 up: play them on the Keys, or draw them in Steps.` : "Made a sampler: play the sound on the Keys — higher keys play it higher.", "success");
+}
+
 function clipMenu(clip: Clip, rename: () => void): MenuEntry[] {
   const s = useStore.getState;
   const selected = () => s().history.present.clips.filter((c) => s().selectedClipIds.includes(c.id));
@@ -750,6 +764,13 @@ function clipMenu(clip: Clip, rename: () => void): MenuEntry[] {
   const splittable = picked.some((c) => at > c.start + 1e-6 && at < c.start + clipBeats(c, song.bpm) - 1e-6);
   return [
     ...(clip.kind === "midi" ? [{ label: "Edit notes", act: () => s().editClip(clip.id) } as MenuEntry] : []),
+    ...(clip.kind === "audio"
+      ? ([
+          { label: "Play this sound on the keys", act: () => makeSampler(clip.id, 0) },
+          { label: "Chop it onto the keys (8 slices)", act: () => makeSampler(clip.id, 8) },
+          "line",
+        ] as MenuEntry[])
+      : []),
     { label: "Cut", hint: "Mod+X", act: () => s().cutSelected() },
     { label: "Copy", hint: "Mod+C", act: () => s().copySelected() },
     { label: "Paste", hint: "Mod+V", act: () => s().paste() },

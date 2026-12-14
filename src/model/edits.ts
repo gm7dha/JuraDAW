@@ -8,14 +8,15 @@
  * Functions that make something new return it beside the song
  * (`{ song, id }` or `{ song, ids }`), or null when there was nothing to do.
  */
-import { MIN_SECONDS, MOST_BEATS, MOST_CLIPS, MOST_NOTES, freeTrackName, newId, nextTrackColour } from "./document";
+import { MIN_SECONDS, MOST_BEATS, MOST_CLIPS, MOST_NOTES, freeTrackName, newId, newTrack, nextTrackColour } from "./document";
 import { cleanPoints } from "./automation";
 import { cleanSound, sameSound, soundOf } from "./sound";
+import { SAMPLER_INSTRUMENT, cleanSample, sameSample, soundsInUse, wholeSample } from "./sampler";
 import { cleanFinish, cleanKey, cleanSections } from "./songParts";
 import { DEFAULT_ARP, cleanArp, cleanFilterWobble, cleanHarmony, cleanFilter, cleanSweep, filterIsOn, tone } from "./shaping";
 import { EPS, beatsToSeconds, clipEnd, r6, secondsToBeats } from "./time";
 import { MAX_BPM, MIN_BPM, MIN_LENGTH, MOST_TRACKS } from "./types";
-import type { Arp, CustomSound, Finish, Section, SongKey, FilterWobble, Harmony, AutoParam, AutoPoint, Automation, AudioClip, AudioInfo, Clip, MidiClip, Note, Song, Sweep, Track, TrackFilter } from "./types";
+import type { Arp, CustomSound, Sample, Finish, Section, SongKey, FilterWobble, Harmony, AutoParam, AutoPoint, Automation, AudioClip, AudioInfo, Clip, MidiClip, Note, Song, Sweep, Track, TrackFilter } from "./types";
 
 const clamp = (v: number, min: number, max: number): number => Math.min(max, Math.max(min, v));
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -55,7 +56,7 @@ export function copyName(name: string): string {
 /** The song without the sounds no clip uses any more. */
 function tidyAudio(song: Song): Song {
   if (!song.audio.length) return song;
-  const used = new Set(song.clips.flatMap((c) => (c.kind === "audio" ? [c.audioId] : [])));
+  const used = soundsInUse(song);
   return song.audio.every((a) => used.has(a.id)) ? song : { ...song, audio: song.audio.filter((a) => used.has(a.id)) };
 }
 
@@ -153,6 +154,27 @@ export function addTrack(song: Song, track: Track, afterId: string | null = null
   return { ...song, tracks };
 }
 
+/**
+ * A sampler track made from a sound clip: straight after the clip's track, playing the part of the sound the clip
+ * plays — on the keys (slices 0) or chopped into 4, 8 or 16 slices. Named after the clip. Null when it isn't a sound
+ * clip or there's no room for another track.
+ */
+export function samplerFromClip(song: Song, clipId: string, slices = 0): { song: Song; trackId: string } | null {
+  const clip = findClip(song, clipId);
+  if (!clip || clip.kind !== "audio" || song.tracks.length >= MOST_TRACKS) return null;
+  const info = song.audio.find((a) => a.id === clip.audioId);
+  if (!info) return null;
+  const made = newTrack("instrument", SAMPLER_INSTRUMENT, song.tracks);
+  const sample = cleanSample({ ...wholeSample(info, slices), start: clip.offset, end: clip.offset + clip.duration }, song.audio);
+  if (!sample) return null;
+  const base = `${clip.name} (${slices ? "chopped" : "sampler"})`.slice(0, 70);
+  const names = new Set(song.tracks.map((t) => t.name.toLowerCase()));
+  let name = base;
+  for (let i = 2; names.has(name.toLowerCase()); i++) name = `${base} ${i}`;
+  const track: Track = { ...made, name, sample };
+  return { song: addTrack(song, track, clip.trackId), trackId: track.id };
+}
+
 /** The song without a track and its clips. */
 export function removeTrack(song: Song, id: string): Song {
   if (!song.tracks.some((t) => t.id === id)) return song;
@@ -175,7 +197,7 @@ export function duplicateTrack(song: Song, id: string): { song: Song; id: string
   return { song: { ...song, tracks, clips: [...song.clips, ...clips] }, id: copy.id };
 }
 
-export type TrackPatch = Partial<Omit<Track, "id" | "kind" | "filter" | "arp" | "harmony" | "filterWobble" | "sound">> & { filter?: Partial<TrackFilter>; arp?: Partial<Arp> | null; harmony?: Partial<Harmony> | null; filterWobble?: Partial<FilterWobble> | null; sound?: Partial<CustomSound> | null };
+export type TrackPatch = Partial<Omit<Track, "id" | "kind" | "filter" | "arp" | "harmony" | "filterWobble" | "sound" | "sample">> & { filter?: Partial<TrackFilter>; arp?: Partial<Arp> | null; harmony?: Partial<Harmony> | null; filterWobble?: Partial<FilterWobble> | null; sound?: Partial<CustomSound> | null; sample?: Partial<Sample> | null };
 
 /**
  * A track's settings changed, each kept inside its limits (blank names and unusable values are ignored; audio
@@ -213,6 +235,12 @@ export function updateTrack(song: Song, id: string, patch: TrackPatch): Song {
     const arp = cleanArp({ ...DEFAULT_ARP, ...track.arp, ...patch.arp });
     const was = track.arp;
     if (arp && !(was && was.style === arp.style && was.rate === arp.rate && was.octaves === arp.octaves)) next.arp = arp;
+  }
+  // The sampler: settings in part (the rest kept), checked against the song's own sounds; null for none.
+  if (patch.sample === null) delete next.sample;
+  else if (patch.sample && track.kind === "instrument") {
+    const sample = cleanSample({ ...track.sample, ...patch.sample }, song.audio);
+    if (sample && !sameSample(sample, track.sample)) next.sample = sample;
   }
   // "Your own sound": settings in part (the rest kept), or null to go back to the usual sound.
   if (patch.sound === null) delete next.sound;

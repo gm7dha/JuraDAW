@@ -379,3 +379,10 @@ describe("steps", () => {
     expect(await bad(s, "add_notes", { track: "Beat", clip: 1, steps: { kick: "x" }, step: 0.75 })).toMatch(/step should be/);
   });
 });
+
+describe("the sampler", () => {
+  it("is made by the user, not by Claude", async () => {
+    const { s } = session();
+    expect(await bad(s, "add_track", { instrument: "sampler" })).toMatch(/right-click a sound clip/);
+  });
+});
