@@ -14,6 +14,7 @@ import { MOST_SECTIONS, finishOf, keyWords, sectionEnd } from "../model/songPart
 import { STEP_CHOICES, stepsToNotes } from "../model/steps";
 import { deleteBars, insertBars, loosened, repeatBars } from "../model/arrange";
 import { KEYS } from "../library/theory";
+import { STARTER_LENGTHS, STARTER_STYLES, starterName, starterSong, cleanStarter } from "../library/starter";
 import { ARP_STYLES, HARMONY_STYLES, WOBBLE_RATES, arpRateWords, wobbleRateWords, clipGain, effectsOf, filterIsOn } from "../model/shaping";
 import { DRUM_PITCHES, clipEnd, clipLength, drumName, pitchName, songLength, timeText, beatsToSeconds } from "../model/time";
 import { MAX_BPM, MIN_BPM, MIN_LENGTH, MOST_TRACKS, type AutoPoint, type Clip, type Finish, type SongKey, type MidiClip, type Note, type Song, type Track } from "../model/types";
@@ -46,6 +47,7 @@ export const FORMAT_GUIDE = `How JuraDAW songs work:
 - "custom" is Your own sound: a simple synth shaped by "sound" {"preset", "wave", "brightness", "fade_in", "hold", "ring_on", "thickness", "bass_layer", "vibrato"} on add_track/edit_track — start from a preset and change a setting or two.
 - Any track can have a "harmoniser" {"voices": "below" | "fifth" | "major" | "minor" | "wide", "volume": 0–100}: copies of its sound at other pitches, a fixed step away, sung along with it — the stacked-voice sound of Bon Iver on a recorded voice, or a big octave sound on a lead. "major" and "minor" add chords, so pick the one that matches the song's key. null switches it off.
 - The song can have a key (set_song "key": "A minor"), named sections along the ruler (set_song "sections": [{"bar": 1, "name": "Intro"}, …] — name the parts of any song you write, it helps the user find their way round) and finishing touches on the whole mix ("finish": {"bass", "treble", "squeeze"} — a little squeeze, 20–40, makes a finished song sound fuller).
+- To start a whole song in a style quickly, use start_song (pop, rock, dance, hiphop, trap, lofi, ballad, film): drums, bass, chords and a tune in named sections, ready to change with the other tools.
 - To arrange a song, name its sections (set_song "sections") and use "arrange": repeat_section (e.g. the chorus again), delete_section, insert_bars, delete_bars — every track moves together, nothing lies on top of anything. edit_clip "loosen_up": true makes a drawn part less robotic.
 - Automation (set_automation): a line drawn over the song moves a track's "volume", "filter" (its cutoff) or "pan" as the song plays — for a fade-out at the end, a filter opening over a build, or a sound drifting from side to side. Unlike a clip's filter_sweep, a line can cross many clips. A clip's own sweep wins over the filter line while that clip plays.
 - The "sweep" instrument is a rush of noise for builds: a note from C4 up rises and swells for as long as the note lasts (a 4-bar note = a 4-bar build; higher notes end higher); a note below C4 falls and dies away.
@@ -371,6 +373,37 @@ export const TOOLS: ToolDef[] = [
       s.reset(song, null);
       s.sounds = {};
       return say(`Started a new song, "${song.name}": ${song.bpm} beats a minute, ${song.beatsPerBar} beats in a bar. Add tracks with add_track or insert_library_pattern.`);
+    },
+  },
+  {
+    name: "start_song",
+    title: "Start a song from an idea",
+    description:
+      "Start a new song as a whole first draft (the one being worked on is dropped unless it was saved): four tracks — drums, bass, chords and a tune — following the same chords, in named sections (Intro, Verse, Chorus…), with the style's tempo and the key. A good way in when the user wants a song in a style; change it afterwards with the other tools. " +
+      `Styles: ${STARTER_STYLES.map((x) => `${x.id} (${x.name}, ${x.bpm} bpm)`).join(", ")}.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        style: { type: "string", enum: STARTER_STYLES.map((x) => x.id) },
+        key: { type: "string", enum: KEYS.map((k) => k.value), description: "The key note (C if left out)." },
+        mood: { type: "string", enum: ["bright", "sad"], description: "Bright = major, sad = minor (the style's usual if left out; trap and film are always sad)." },
+        length: { type: "string", enum: STARTER_LENGTHS.map((l) => l.value), description: "short ≈ 24 bars, usual ≈ 40, long ≈ 56 with a bridge (usual if left out)." },
+        name: { type: "string" },
+      },
+      required: ["style"],
+    },
+    destructive: true,
+    run(s, a) {
+      noExtras(a, ["style", "key", "mood", "length", "name"], "start_song");
+      const style = oneOf(a.style, STARTER_STYLES.map((x) => x.id), "style");
+      const key = oneOf(a.key, KEYS.map((k) => k.value), "key", "C");
+      const mood = a.mood === undefined ? undefined : oneOf(a.mood, ["bright", "sad"] as const, "mood");
+      const length = oneOf(a.length, STARTER_LENGTHS.map((l) => l.value), "length", "usual");
+      const choices = cleanStarter({ style, key, length, scale: mood === "bright" ? "major" : mood === "sad" ? "minor" : undefined });
+      const song = starterSong(choices, a.name === undefined ? starterName(choices) : text(a.name, "name"));
+      s.reset(song, null);
+      s.sounds = {};
+      return say(`Started "${song.name}" as a first draft: ${song.bpm} beats a minute, ${song.key ? keyWords(song.key) : ""}.`, `Sections: ${song.sections?.map((x) => x.name).join(", ")}.`, describeSong(song));
     },
   },
   {

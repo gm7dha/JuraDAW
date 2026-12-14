@@ -7,7 +7,7 @@
 JuraDAW runs entirely in your browser. Your songs and recordings never leave your computer, there's no account, and
 it's free.
 
-> **Status: v0.12 preview.** Add tracks, play the built-in instruments, draw or record notes, record sound, mix, and
+> **Status: v0.13 preview.** Add tracks, play the built-in instruments, draw or record notes, record sound, mix, and
 > export the song as a sound file — or ask Claude to write the music with you. See the [roadmap](docs/DESIGN.md#roadmap).
 
 ## What you can do today
@@ -53,6 +53,8 @@ it's free.
   **arpeggiator** and a **harmoniser** (extra voices an octave below, a fifth above or in a chord); each clip's own
   volume, fades and filter sweep; and **automation** — lines drawn over the song that move a track's volume, filter
   or left–right as it plays.
+- **Start from a song idea**: pick a style (pop, rock, dance, hip-hop, trap, lo-fi, ballad, film score), a key and a
+  mood, and get a whole first draft — drums, bass, chords and a tune in intro, verses and choruses — to make your own.
 - **The Library**: 35 ready-made drum beats, bass lines, chord sequences and tunes, in any key, to drop in and change
   like any other clip. Listen before you choose. Each goes on a track that suits it (a bass line gets a bass).
 - **Import** sound files (WAV, MP3 and whatever else your browser plays) as clips, and MIDI files as tracks of notes.

@@ -208,6 +208,21 @@
   1280 px) so nothing runs off a 1024 px screen. Claude: tool `arrange` {action repeat_section | delete_section |
   insert_bars | delete_bars, section, bar, bars}, edit_clip `loosen_up`.
 
+- v0.13 the song starter: pure `src/library/starter.ts` — `STARTER_STYLES` (pop, rock, dance, hiphop, trap, lofi,
+  ballad, film: tempo, usual mood, a PROGRESSIONS id and four `Part`s — drums, bass, harmony, tune: a library pattern,
+  its instrument, values, track settings), `STARTER_LENGTHS` (short/usual/long → the `PLAN` of sections), `cleanStarter`
+  (the Epic chords stay minor), `moodCanChange`, `starterName`, `starterBars`, `starterSong(choices, name?)` — four
+  tracks, a clip per section a part plays in (`PLAYS`: intro the chords only, fading in; verse drums+bass+chords at
+  `VERSE_GAIN` with a fill; chorus all four with a crash and a fill; bridge no drums; outro chords and held bass,
+  fading out), named after the section ("Verse 2"), patterns made once and tiled; key, tempo, sections set. Levels
+  measured through the real mixdown (choruses ≈ 3 dB over verses, nothing clipping). Store `startSong(song)` (one undo
+  step, first track selected, fitted); `src/app/StarterDialog.tsx` (dialog "starter": style cards, Key/Mood/Length,
+  "Listen to the chorus" — `chorusOf` through `playPreview` —, Make the song; keeps a song name the user gave), opened
+  from the welcome's `.welcome-starter`. Note editor "In key only" (`keyOnlyOn`, kept while the page is open; needs
+  `song.key`, not drums): rows from songParts `keyRows` (the key's pitches plus any the clip holds), keys drawn
+  `.roll-key.named` (`.home` the key note, `.off` outside it), no `.roll-rows` stripes, the notes kept in view when it
+  switches. Claude: `start_song` {style, key, mood bright|sad, length, name}.
+
 - **Nothing is ever put on top of a clip that's already there** (two clips in one place hide each other and both
   play). The store keeps to it wherever it places something itself: `addFromLibrary` (below), `addTake` (a take that
   would lie on a clip keeps its place in time and goes on a new track like its own — same instrument and settings —
@@ -349,7 +364,7 @@
   an extension for the Claude desktop app (an .mcpb bundle; `claude-extension/manifest.json`) whose MCP server
   (`server.ts`, the only file using `@modelcontextprotocol/sdk`; stdout is MCP, so it logs to stderr) lets Claude write
   songs with the app's own pure code — no sound in it at all. `tools.ts`: `TOOLS` (format_guide, live_status,
-  describe_song, list_instruments, list_library_patterns, new_song, list_songs, open_song, save_song, export_midi,
+  describe_song, list_instruments, list_library_patterns, new_song, start_song, list_songs, open_song, save_song, export_midi,
   set_song, add_track, edit_track, set_automation, arrange, remove_track, add_clip, add_notes, remove_notes, edit_clip, repeat_clip,
   remove_clip, insert_library_pattern, undo), `FORMAT_GUIDE` (how songs are described: places in BARS from 1, notes
   in BEATS from their clip's start, pitches as names — C4 is middle C —, numbers or a drum's name; sent as the
@@ -392,7 +407,7 @@
   and 1024 px — at 1280 also with the "Notes on" button showing.
 - Tests (`tests/*.test.ts`, Vitest, pure code only — each file stands alone): time, edits, document (also keep and
   the changelog reader), historyClipboard, store, midiFile, library, audioSchedule (schedule, loop windows, takes,
-  mixer sums), audioWav (WAV and the plucked string), shaping (effects, fades, sweeps, the harmoniser, their curves and files), automation (lines, their edits and files), songParts (key, sections, finishing touches), recent (recent songs, a section's end), sound (Your own sound), steps (the step sequencer), sampler (samples, sampler tracks from clips, kept sounds), arrange (inserting, deleting and repeating bars, loosening), appHelpers (songUi — snap words, bars and beats, the loop strip, the panel's height,
+  mixer sums), audioWav (WAV and the plucked string), shaping (effects, fades, sweeps, the harmoniser, their curves and files), automation (lines, their edits and files), songParts (key, sections, finishing touches), recent (recent songs, a section's end), sound (Your own sound), steps (the step sequencer), sampler (samples, sampler tracks from clips, kept sounds), arrange (inserting, deleting and repeating bars, loosening), starter (the song starter), appHelpers (songUi — snap words, bars and beats, the loop strip, the panel's height,
   which toasts show, clips over others, export words —, `gridFor`, `visibleBeats`, `edgeSpeed`, keysState, popupGuard,
   prefs), easterEgg, and the Claude extension's (liveProtocol, liveRelay, liveLink, mcpTools — these use Node's
   files, http and WebSocket). Pure logic lives outside React and gets a test; the sound itself is checked by the
@@ -413,7 +428,7 @@
   each), Save → New → Open (the same song back), Open and a dropped file asking first when there are unsaved changes
   (no: the song stays; yes: it opens), a WAV it makes itself imported as a clip (waveform drawn, and inside the saved
   file) and then chopped onto the keys from its right-click menu (a sampler track, its slices as the step grid's rows, heard playing, then On the keys), a clip renamed on the clip, undo/redo/History, a clip dragged to the edge (the view scrolls), a reload (the
-  song, its sound and the count-in kept in the browser), an automation line drawn, moved, a point taken away and cleared, the harmoniser switched on, changed and off, the acoustic instruments, Squeeze/Sway/Swirl/Swing, the band filter and the filter wobble heard while playing, sections named, clicked and deleted on the ruler — one repeated and undone, an empty bar inserted and undone —, the key chosen, a chord drawn and Loosen up in the editor, the song's squeeze, a section looped, the newest instruments and Your own sound shaped from a preset and heard, New keeping the song in Recent and Recent opening it again with its recording, a pretend MIDI keyboard that the page must not ask the
+  song, its sound and the count-in kept in the browser), an automation line drawn, moved, a point taken away and cleared, the harmoniser switched on, changed and off, the acoustic instruments, Squeeze/Sway/Swirl/Swing, the band filter and the filter wobble heard while playing, sections named, clicked and deleted on the ruler — one repeated and undone, an empty bar inserted and undone —, the key chosen, a chord drawn and Loosen up in the editor, the song's squeeze, a section looped, the newest instruments and Your own sound shaped from a preset and heard, New keeping the song in Recent — a lo-fi song made from the welcome's song starter (its chorus heard), In key only switched on and off, then undone — and Recent opening it again with its recording, a pretend MIDI keyboard that the page must not ask the
   browser for until "Connect a MIDI keyboard" is pressed (and must reconnect by itself after a reload), dark mode,
   Help, What's new, and the bars fitting at 1024 and 1280 px. It fails on any console
   error. It never waits a fixed time: every step waits for what it expects (`until`, `playedPast`), and messages are

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { newSong, parseSong, songFileText } from "../src/model/document";
 import * as edits from "../src/model/edits";
 import { changeLabel } from "../src/model/historyLabel";
-import { ALL_KEYS, chordAt, cleanFinish, cleanKey, cleanSections, finishOf, keyWords, nextSectionName, pitchInKey, sectionAt } from "../src/model/songParts";
+import { ALL_KEYS, chordAt, cleanFinish, cleanKey, cleanSections, finishOf, keyRows, keyWords, nextSectionName, pitchInKey, sectionAt } from "../src/model/songParts";
 
 describe("the key", () => {
   it("is made safe and worded", () => {
@@ -90,5 +90,13 @@ describe("in files", () => {
     expect(read.finish).toEqual(song.finish);
     const plain = parseSong(JSON.parse(songFileText(newSong("Plain"))).song)!;
     expect("key" in plain || "sections" in plain || "finish" in plain).toBe(false);
+  });
+});
+
+describe("the note editor's key-only rows", () => {
+  it("keeps the key's notes, highest first, plus any note the clip already holds", () => {
+    expect(keyRows(60, 72, { note: 0, scale: "major" })).toEqual([72, 71, 69, 67, 65, 64, 62, 60]);
+    expect(keyRows(60, 72, { note: 9, scale: "minor" })).toEqual([72, 71, 69, 67, 65, 64, 62, 60]);
+    expect(keyRows(60, 64, { note: 0, scale: "major" }, [61, 90])).toEqual([64, 62, 61, 60]);
   });
 });

@@ -3741,3 +3741,72 @@ button.display-button {
     display: none;
   }
 }
+
+/* The song starter: the picked style stands out, and the three choices sit in a row. */
+.library-card.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.starter-styles .library-card {
+  min-height: 0;
+}
+
+.starter-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr 2fr;
+  gap: 10px;
+  margin: 4px 0 10px;
+}
+
+@media (max-width: 760px) {
+  .starter-choices {
+    grid-template-columns: 1fr;
+  }
+}
+
+.welcome-starter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0 0 14px;
+  padding: 12px 16px;
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.welcome-starter svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.welcome-starter:hover,
+.welcome-starter:focus-visible {
+  border-style: solid;
+}
+
+/* In key only: every row named, the key's home note in bold, a note outside the key (one the clip already had) shaded. */
+.roll-key.named {
+  justify-content: flex-start;
+  padding: 0 6px 0 10px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 11px;
+}
+
+.roll-key.named.home {
+  font-weight: 700;
+  background: var(--accent-soft);
+}
+
+.roll-key.named.off {
+  color: var(--ink-3);
+  background: var(--subtle);
+}

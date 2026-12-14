@@ -19,6 +19,7 @@ import { Icons } from "./icons";
 import { useTypingKeys } from "./Keys";
 import { keysState } from "./keysState";
 import { LibraryDialog } from "./LibraryDialog";
+import { StarterDialog } from "./StarterDialog";
 import { nudgeNotes } from "./PianoRoll";
 import { inPopup, inTextBox, onControl } from "./popupGuard";
 import { startPrefs } from "./prefs";
@@ -58,6 +59,7 @@ export function App() {
       {dialog === "export" && <ExportDialog />}
       {dialog === "help" && <HelpDialog />}
       {dialog === "library" && <LibraryDialog />}
+      {dialog === "starter" && <StarterDialog />}
       {dialog === "whatsNew" && <WhatsNewDialog />}
     </div>
   );

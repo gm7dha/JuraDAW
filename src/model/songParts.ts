@@ -36,6 +36,17 @@ export function pitchInKey(pitch: number, key: SongKey): boolean {
 }
 
 /**
+ * The note editor's rows when it shows only the key's notes: every pitch from `high` down to `low` that's in the key,
+ * plus any other pitch the clip already holds (so no note is ever hidden), highest first.
+ */
+export function keyRows(low: number, high: number, key: SongKey, held: Iterable<number> = []): number[] {
+  const keep = new Set(held);
+  const out: number[] = [];
+  for (let p = high; p >= low; p--) if (pitchInKey(p, key) || keep.has(p)) out.push(p);
+  return out;
+}
+
+/**
  * The chord to draw from a clicked pitch: with a key, the key's own chord on that note (a note outside the key is
  * taken as the key note just below it); without one, a major chord. Three notes, lowest first.
  */
