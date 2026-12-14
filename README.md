@@ -7,7 +7,7 @@
 JuraDAW runs entirely in your browser. Your songs and recordings never leave your computer, there's no account, and
 it's free.
 
-> **Status: v0.11 preview.** Add tracks, play the built-in instruments, draw or record notes, record sound, mix, and
+> **Status: v0.12 preview.** Add tracks, play the built-in instruments, draw or record notes, record sound, mix, and
 > export the song as a sound file — or ask Claude to write the music with you. See the [roadmap](docs/DESIGN.md#roadmap).
 
 ## What you can do today
@@ -35,6 +35,8 @@ it's free.
 - **The step sequencer**: switch the editor to **Steps** and build a beat by clicking boxes on a grid — a row for each
   drum, a box for each step.
 - **Sections**: name the parts of the song (Intro, Verse, Chorus…) along the ruler, and click one to play from it.
+  Right-click one to repeat it (it plays twice, the rest moves along) or delete it; right-click the ruler to insert
+  or delete bars — every track moves together.
 - **Keys**: an on-screen piano (drum pads for a drum kit) to play with the mouse, your fingers, or the computer's
   keyboard — tick *Play with the computer keyboard* and A W S E D F T G Y H U J K become a piano. A plug-in
   **MIDI keyboard** (Chrome, Edge and other browsers with Web MIDI) is connected with *Connect a MIDI keyboard*, in

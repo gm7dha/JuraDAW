@@ -6,6 +6,20 @@ newer things won't open in an older version until those things are back).
 
 The point in the history for each version is the commit shown (see https://github.com/gm7dha/JuraDAW/commits/main).
 
+## v0.12 — Arranging the song, and Loosen up
+
+- **Repeat a section**: right-click a section's name on the ruler (Chorus, say) and choose **Repeat this section** —
+  everything in it, on every track, is copied straight after itself and the rest of the song moves along to make room.
+  Its automation lines come too, and the copy is named "Chorus 2".
+- **Delete a section**: **Delete this section and its bars** takes those bars out of every track and closes the gap.
+- **Make room, or take bars out**: right-click the ruler for **Insert an empty bar**, **Insert 4 empty bars** or
+  **Delete bar** at that place — every track moves together, and a clip that crosses the place is cut there so
+  nothing is lost.
+- **Loosen up**, in the note editor (and its right-click menu): makes the selected notes, or all of them, a touch uneven
+  in timing and loudness, as a person plays — less robotic. Press again for more; Undo takes it back.
+- On a small laptop screen the note editor's buttons wrap onto a second line instead of running off the edge.
+- Claude can arrange too: repeat or delete a section, insert or delete bars, and loosen up a clip.
+
 ## v0.11 — The sampler
 
 - **Play any sound on the keys**: right-click a recording or sound file's clip and choose **Play this sound on the

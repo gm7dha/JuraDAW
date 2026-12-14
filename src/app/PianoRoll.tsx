@@ -11,6 +11,7 @@ import { instrumentById } from "../audio/instruments";
 import * as edits from "../model/edits";
 import { ALL_KEYS, chordAt, keyWords, pitchInKey } from "../model/songParts";
 import { SAMPLER_INSTRUMENT, sliceName } from "../model/sampler";
+import { loosened } from "../model/arrange";
 import { useStore } from "../model/store";
 import { DRUM_PITCHES, isBlackKey, pitchName } from "../model/time";
 import { MIN_LENGTH, type MidiClip, type Note, type Song, type Track } from "../model/types";
@@ -458,6 +459,17 @@ function Roll({ song, clip, track, selectedNoteIds, tool, snap, switcher }: Roll
     hear(track.id, p.pitch, 100);
   };
 
+  /** The selected notes (or all of them) made a touch uneven in timing and loudness: one undo step. */
+  const loosenUp = () => {
+    const st = s();
+    const now = midiClip(st.history.present, clip.id);
+    if (!now) return;
+    const picked = st.selectedNoteIds.length ? now.notes.filter((n) => st.selectedNoteIds.includes(n.id)) : now.notes;
+    if (!picked.length) return;
+    const moved = loosened(picked, Math.floor(Math.random() * 1e9));
+    st.commit(edits.updateNotes(st.history.present, clip.id, moved.map((m) => ({ id: m.id, patch: { start: m.start, velocity: m.velocity } }))));
+  };
+
   const gridMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
     const st = s();
@@ -476,6 +488,7 @@ function Roll({ song, clip, track, selectedNoteIds, tool, snap, switcher }: Roll
         "line",
         { label: "Select all notes", hint: "Mod+A", act: () => s().selectNotes(clip.notes.map((n) => n.id)), off: !clip.notes.length },
         { label: "Tidy timing (onto the grid)", act: () => s().quantise(step), off: !clip.notes.length },
+        { label: "Loosen up (as if played by a person)", act: () => loosenUp(), off: !clip.notes.length },
         ...(drums
           ? []
           : ([
@@ -552,6 +565,9 @@ function Roll({ song, clip, track, selectedNoteIds, tool, snap, switcher }: Roll
         )}
         <button type="button" className="text-button small-button" onClick={() => s().quantise(step)} disabled={!clip.notes.length} title="Tidy timing: move the selected notes (or all of them) onto the snap grid, so they're exactly in time">
           <Icons.Tidy size={16} /> Tidy timing
+        </button>
+        <button type="button" className="text-button small-button" onClick={loosenUp} disabled={!clip.notes.length} title="Loosen up: make the selected notes (or all of them) a touch uneven in timing and loudness, as a person plays — less robotic. Press again for more; Undo takes it back">
+          Loosen up
         </button>
         {!drums && (
           <span className="button-run" role="group" aria-label="Move notes up or down">

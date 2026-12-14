@@ -149,7 +149,8 @@ export function HelpDialog() {
         </li>
         <li>
           <strong>Sections</strong>: press <em>+ Section</em> by the ruler (or right-click the ruler) to name a part of the song — Intro, Verse, Chorus. Click a section to play from it,
-          double-click to rename it, right-click to loop it.
+          double-click to rename it, right-click to loop it, repeat it (it plays twice and the rest of the song moves along) or delete it. Right-click the ruler to insert or delete
+          bars on every track. In the note editor, <em>Loosen up</em> makes notes a touch uneven, as a person plays.
         </li>
         <li>
           <strong>The sampler</strong>: right-click a recording or sound file's clip and choose <em>Play this sound on the keys</em> — higher keys play it higher — or <em>Chop it onto the

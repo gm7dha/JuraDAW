@@ -100,5 +100,6 @@ files when you Save.
 - **v0.10** — the step sequencer (Notes / Steps in the note editor).
 - **v0.11** — the sampler: a recording or sound file played as an instrument on the keys, or chopped into slices
   one a key (from a sound clip's right-click menu).
+- **v0.12** — arranging (repeat or delete a section, insert or delete bars, on every track at once) and Loosen up.
 - **Later** — more effects (EQ, compressor), tempo changes, time-stretching
   audio to the tempo, sampled instruments, a link with JuraCAD/JuraCUT.
