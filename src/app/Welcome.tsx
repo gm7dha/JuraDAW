@@ -31,6 +31,13 @@ export function Welcome() {
             );
           })}
         </div>
+        <button type="button" className="welcome-starter" onClick={() => useStore.getState().openDialog("starter")}>
+          <Icons.Spark size={22} />
+          <span>
+            <b>Or start from a song idea</b>
+            <span className="muted small"> — pick a style and get drums, bass, chords and a tune, ready to change</span>
+          </span>
+        </button>
         <div className="welcome-more">
           <button type="button" className="text-button" onClick={() => useStore.getState().openDialog("library")}>
             <Icons.Library size={18} /> Browse the library

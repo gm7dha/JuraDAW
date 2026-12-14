@@ -409,3 +409,18 @@ describe("arranging", () => {
     expect(after).not.toEqual(before);
   });
 });
+
+describe("starting a song from an idea", () => {
+  it("makes a whole first draft in a style, key and mood", async () => {
+    const { s } = session();
+    const said = await ok(s, "start_song", { style: "lofi", key: "F", mood: "sad", length: "short" });
+    expect(said).toMatch(/Started "Lo-fi song in F minor"/);
+    expect(s.song.tracks.length).toBe(4);
+    expect(s.song.key).toEqual({ note: 5, scale: "minor" });
+    expect(s.song.sections!.map((x) => x.name)).toEqual(["Intro", "Verse", "Chorus", "Outro"]);
+    expect(await bad(s, "start_song", { style: "polka" })).toMatch(/style/);
+    await ok(s, "start_song", { style: "trap", mood: "bright", name: "Night drive" });
+    expect(s.song.name).toBe("Night drive");
+    expect(s.song.key?.scale).toBe("minor");
+  });
+});

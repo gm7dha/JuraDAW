@@ -6,6 +6,17 @@ newer things won't open in an older version until those things are back).
 
 The point in the history for each version is the commit shown (see https://github.com/gm7dha/JuraDAW/commits/main).
 
+## v0.13 — Start a song from an idea, and In key only
+
+- **Start a song from an idea**: on the welcome screen (a new, empty song), pick a style — Pop, Rock, Dance, Hip-hop,
+  Trap, Lo-fi, Ballad or Film score — a key, bright or sad, and how long. You get a whole first draft: drums, bass,
+  chords and a tune that all fit together, laid out as Intro, Verse, Chorus… along the ruler. The intro swells in,
+  the verses are a touch quieter so the choruses lift, the chorus starts with a crash and the outro fades away.
+  Listen to the chorus before you make it. Everything in it is ordinary clips and notes, so change whatever you like.
+- **In key only**, in the note editor: once the song has a key, show just the key's notes, each row named — so every
+  note you draw or drag fits. Notes already outside the key stay, shaded.
+- Claude can start a song from an idea too (`start_song`).
+
 ## v0.12 — Arranging the song, and Loosen up
 
 - **Repeat a section**: right-click a section's name on the ruler (Chorus, say) and choose **Repeat this section** —

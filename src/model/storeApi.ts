@@ -10,7 +10,7 @@ import type { Arp, AudioInfo, CustomSound, Sample, FilterWobble, Harmony, Clip, 
 
 /** Select = pick, move, resize. Pencil = draw clips and notes. Eraser = click to remove. Scissors = split a clip. */
 export type Tool = "select" | "pencil" | "eraser" | "scissors";
-export type DialogName = "export" | "help" | "whatsNew" | "library" | "settings" | null;
+export type DialogName = "export" | "help" | "whatsNew" | "library" | "starter" | "settings" | null;
 /** What's open along the bottom (as in Logic): the piano roll / clip editor, the mixer, the on-screen keys, or nothing. */
 export type BottomPanel = "editor" | "mixer" | "automation" | "keys" | null;
 /** Snap grid in beats: 1 = beat, 0.5 = 1/8 note, 0.25 = 1/16, 0.125 = 1/32, 0 = off, "bar" = whole bars. */
@@ -144,6 +144,8 @@ export interface State {
   // ── library ──
   /** Put a ready-made pattern (src/library) in the song at the cursor: on the selected track if it suits, else a new track. */
   addFromLibrary: (id: string, options?: Record<string, number | string>) => void;
+  /** Swap the song for a first draft from the song starter (src/library/starter.ts): one undo step, the first track selected, fitted to the view. */
+  startSong: (song: Song) => void;
 
   // ── Live with Claude ──
   /**

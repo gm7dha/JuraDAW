@@ -9,7 +9,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 
 import { instrumentById } from "../audio/instruments";
 import * as edits from "../model/edits";
-import { ALL_KEYS, chordAt, keyWords, pitchInKey } from "../model/songParts";
+import { ALL_KEYS, chordAt, keyRows, keyWords, pitchInKey } from "../model/songParts";
 import { SAMPLER_INSTRUMENT, sliceName } from "../model/sampler";
 import { loosened } from "../model/arrange";
 import { useStore } from "../model/store";
@@ -133,6 +133,8 @@ interface RollProps {
 
 /** Whether each note added in the editor is a whole chord (kept while the page is open). */
 let chordsOn = false;
+/** Whether the note editor shows only the rows of the song's key (kept while the page is open). */
+let keyOnlyOn = false;
 
 /** The song's key, chosen in the note editor (and in the song's settings): the notes outside it are shaded. */
 export function KeyPicker({ song, label = false }: { song: Song; label?: boolean }) {
@@ -173,15 +175,25 @@ function Roll({ song, clip, track, selectedNoteIds, tool, snap, switcher }: Roll
     chordsOn = on;
     setChordsState(on);
   };
+  const [keyOnlyWanted, setKeyOnlyState] = useState(keyOnlyOn);
+  const setKeyOnly = (on: boolean) => {
+    keyOnlyOn = on;
+    setKeyOnlyState(on);
+  };
+  // Only with a key to keep to (and never for drums).
+  const keyOnly = keyOnlyWanted && !!song.key && !drums;
+  const key = keyOnly ? song.key : undefined;
   /** The rows from the top down: each is a pitch. */
   const rows = useMemo(() => {
+    const named = (pitch: number) => ({ pitch, name: (track.sample && track.instrument === SAMPLER_INSTRUMENT ? sliceName(track.sample, pitch) : null) ?? pitchName(pitch) });
+    if (!drums && key) return keyRows(LOW, HIGH, key, clip.notes.map((n) => n.pitch)).map(named);
     if (!drums) return Array.from({ length: HIGH - LOW + 1 }, (_, i) => ({ pitch: HIGH - i, name: (track.sample && track.instrument === SAMPLER_INSTRUMENT ? sliceName(track.sample, HIGH - i) : null) ?? pitchName(HIGH - i) }));
     // The kit's drums by name, plus any other pitches the clip happens to hold (from a MIDI file).
     const known = DRUM_PITCHES.map((d) => ({ pitch: d.pitch, name: d.name }));
     const extra = [...new Set(clip.notes.map((n) => n.pitch))].filter((p) => !known.some((k) => k.pitch === p)).sort((a, b) => b - a);
     return [...known, ...extra.map((p) => ({ pitch: p, name: pitchName(p) }))];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drums, drums ? clip.notes.map((n) => n.pitch).join() : "", track.sample, track.instrument]);
+  }, [drums, drums || key ? clip.notes.map((n) => n.pitch).join() : "", track.sample, track.instrument, key]);
   const rowH = drums ? DRUM_ROW : PIANO_ROW;
   const keysW = drums ? DRUM_KEYS_W : PIANO_KEYS_W;
   const rowOfPitch = useMemo(() => new Map(rows.map((r, i) => [r.pitch, i])), [rows]);
@@ -233,6 +245,23 @@ function Roll({ song, clip, track, selectedNoteIds, tool, snap, switcher }: Roll
     // Only when the roll opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Switching In key only changes the rows: keep the notes in view.
+  const firstKeyOnly = useRef(true);
+  useLayoutEffect(() => {
+    if (firstKeyOnly.current) {
+      firstKeyOnly.current = false;
+      return;
+    }
+    const el = scroll.current;
+    if (!el) return;
+    const pitches = clipRef.current.notes.map((n) => n.pitch).sort((a, b) => a - b);
+    const middle = pitches.length ? pitches[Math.floor(pitches.length / 2)] : 62;
+    const row = rowOfPitch.get(middle) ?? rows.findIndex((r) => r.pitch <= middle);
+    el.scrollTop = Math.max(0, row * rowH - (el.clientHeight - RULER_H - VELOCITY_H) / 2);
+    // Only when the switch changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keyOnly]);
 
   // The playhead, moved every frame.
   useEffect(() => {
@@ -561,6 +590,16 @@ function Roll({ song, clip, track, selectedNoteIds, tool, snap, switcher }: Roll
             >
               <Icons.Chord size={16} /> Chords
             </button>
+            <button
+              type="button"
+              className={`text-button small-button${keyOnly ? " active" : ""}`}
+              aria-pressed={keyOnly}
+              disabled={!song.key}
+              onClick={() => setKeyOnly(!keyOnlyWanted)}
+              title={song.key ? `In key only: show just the notes of ${keyWords(song.key)}, so every note you add or move fits` : "In key only: choose the song's key first, then the editor can show just its notes"}
+            >
+              In key only
+            </button>
           </>
         )}
         <button type="button" className="text-button small-button" onClick={() => s().quantise(step)} disabled={!clip.notes.length} title="Tidy timing: move the selected notes (or all of them) onto the snap grid, so they're exactly in time">
@@ -613,14 +652,14 @@ function Roll({ song, clip, track, selectedNoteIds, tool, snap, switcher }: Roll
                 <button
                   key={r.pitch}
                   type="button"
-                  className={`roll-key${drums ? " drum" : isBlackKey(r.pitch) ? " black" : " white"}${!drums && r.pitch % 12 === 0 ? " c" : ""}`}
+                  className={`roll-key${drums ? " drum" : key ? ` named${r.pitch % 12 === key.note ? " home" : ""}${pitchInKey(r.pitch, key) ? "" : " off"}` : isBlackKey(r.pitch) ? " black" : " white"}${!drums && !key && r.pitch % 12 === 0 ? " c" : ""}`}
                   style={{ height: rowH }}
                   onPointerDown={() => hear(track.id, r.pitch, 100, 0.5)}
                   title={`${r.name} — click to hear it`}
                   aria-label={r.name}
                   tabIndex={-1}
                 >
-                  {drums ? r.name : r.pitch % 12 === 0 ? r.name : ""}
+                  {drums || key ? r.name : r.pitch % 12 === 0 ? r.name : ""}
                 </button>
               ))}
             </div>
@@ -638,7 +677,7 @@ function Roll({ song, clip, track, selectedNoteIds, tool, snap, switcher }: Roll
               onDoubleClick={gridDouble}
               onContextMenu={gridMenu}
             >
-              {!drums && <div className="roll-rows" />}
+              {!drums && !key && <div className="roll-rows" />}
               {!drums && song.key && rows.map((r, i) => (pitchInKey(r.pitch, song.key!) ? null : <div key={r.pitch} className="roll-off-key" style={{ top: i * rowH, height: rowH }} />))}
               <div className="roll-lines" />
               <div className="roll-past" style={{ left: clip.length * ppb }} />

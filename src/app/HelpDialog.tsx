@@ -31,7 +31,8 @@ export function HelpDialog() {
       <h3 className="help-heading">Getting started</h3>
       <ol className="help-steps">
         <li>
-          <strong>Add a track</strong> with <em>Add track</em> in the toolbar: an instrument to play, a drum kit, or a track for recording sound.
+          <strong>Add a track</strong> with <em>Add track</em> in the toolbar: an instrument to play, a drum kit, or a track for recording sound. Or, in a new song, choose{" "}
+          <em>Start from a song idea</em>: pick a style and get a whole first draft — drums, bass, chords and a tune — to change as you like.
         </li>
         <li>
           <strong>Play it.</strong> Open <em>Keys</em> and click the on-screen keys — or tick “Play with the computer keyboard” and use the letter keys. To change the sound, click the track and pick another
@@ -169,7 +170,7 @@ export function HelpDialog() {
         </li>
         <li>
           <strong>Key and chords</strong>: choose the song's <em>Key</em> in the note editor and the notes outside it are shaded. Press <em>Chords</em> and each note you add becomes a whole
-          chord that fits. The song's settings (click an empty spot so nothing is selected) also have <em>finishing touches</em> for the whole song.
+          chord that fits; press <em>In key only</em> to see just the key's notes, so everything you draw fits. The song's settings (click an empty spot so nothing is selected) also have <em>finishing touches</em> for the whole song.
         </li>
         <li>
           <strong>More effects</strong>: <em>Squeeze</em> evens out loud and quiet, <em>Swirl</em> adds a sweeping whoosh, <em>Sway</em> swings the sound left and right, and <em>Swing</em> makes

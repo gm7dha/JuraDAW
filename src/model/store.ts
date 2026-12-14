@@ -579,6 +579,12 @@ export const useStore = create<State>()((set, get) => {
         get().toast(`"${pattern.name}" is written with ${pattern.beatsPerBar} beats in a bar; this song has ${next.beatsPerBar}. You can change the song's beats in a bar next to the tempo.`, "info");
     },
 
+    startSong(next) {
+      if (dragBase) return;
+      get().commit(next);
+      set({ selectedTrackId: next.tracks[0]?.id ?? null, selectedClipIds: EMPTY_IDS, editingClipId: null, selectedNoteIds: EMPTY_IDS, cursor: 0, fitRequest: get().fitRequest + 1 });
+    },
+
     // ── Live with Claude ──
     applyClaudeChange(next, label, replace) {
       if (dragBase) return "The user is in the middle of dragging something in JuraDAW.";

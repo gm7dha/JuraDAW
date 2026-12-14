@@ -834,6 +834,35 @@ try {
     await until("s.history.present.tracks.length === 0", "a new, empty song");
     page.off("dialog", answer);
     expect(asked.every((m) => /kept in Recent/.test(m)), `New saying the song is kept in Recent (${asked.join(" | ")})`);
+    // The song starter, from the welcome: a lo-fi song in E minor, its chorus listened to, then made.
+    await page.click(".welcome-starter");
+    await page.waitForSelector(".modal:has-text('Start a song from an idea')");
+    await page.click(".starter-styles .library-card:has-text('Lo-fi')");
+    await page.selectOption(".starter-choices select >> nth=0", "E");
+    await page.selectOption(".starter-choices select >> nth=1", "minor");
+    await page.click(".modal button:has-text('Listen to the chorus')");
+    await until("window.juradawEngine.state().playing", "the chorus playing");
+    await page.click(".modal button:has-text('Stop')");
+    await until("!window.juradawEngine.state().playing", "and stopping");
+    await page.click(".modal button:has-text('Make the song')");
+    await until(`s.dialog === null && s.history.present.tracks.length === 4 && s.history.present.key?.note === 4 && s.history.present.key?.scale === "minor" && s.history.present.sections?.length === 6`, "a whole lo-fi song in E minor: four tracks, six sections");
+    expect((await song()).name === "Lo-fi song in E minor", "named after its style and key");
+    await page.waitForSelector(".clip");
+    await closeToasts();
+    // In key only: the note editor shows just E minor's notes, and back.
+    {
+      const chords = await song();
+      const clip = chords.clips.find((c) => c.trackId === chords.tracks[2].id);
+      await page.evaluate((id) => window.juradawStore.getState().editClip(id), clip.id);
+      await page.waitForSelector(".roll-key");
+      const all = await page.locator(".roll-key").count();
+      await page.click('.roll-bar button:has-text("In key only")');
+      await until(`document.querySelectorAll(".roll-key").length < ${all}`, "In key only leaving out the notes outside the key");
+      await page.click('.roll-bar button:has-text("In key only")');
+      await until(`document.querySelectorAll(".roll-key").length === ${all}`, "every note back");
+    }
+    await page.keyboard.press("Control+z");
+    await until("s.history.present.tracks.length === 0", "undo taking the starter song away again");
     await page.click(".recent-button");
     await page.waitForSelector(`.recent-list li:has-text("${was.name}") .recent-thumb rect`);
     await page.click(`.recent-open:has-text("${was.name}")`);
