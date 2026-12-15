@@ -476,6 +476,13 @@ class WebAudioEngine implements Engine {
     return soundPeaks(audioId, buckets, fromSeconds, toSeconds);
   }
 
+  audioSamples(audioId: string): { channels: Float32Array[]; sampleRate: number } | null {
+    const sound = getSound(audioId);
+    if (!sound) return null;
+    const buffer = sound.buffer;
+    return { channels: Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c)), sampleRate: buffer.sampleRate };
+  }
+
   async audioWav(audioId: string): Promise<Blob | null> {
     const bytes = soundWav(audioId);
     // encodeWav's bytes fill their buffer exactly, so the buffer is the file.

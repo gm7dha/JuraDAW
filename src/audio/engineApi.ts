@@ -62,6 +62,8 @@ export interface Engine {
   loadAudio(infos: AudioInfo[]): Promise<string[]>;
   /** A sound's shape for drawing: `buckets` values 0–1 (loudest sample in each slice) between two times in seconds; null if the sound isn't loaded. */
   peaks(audioId: string, buckets: number, fromSeconds?: number, toSeconds?: number): Float32Array | null;
+  /** A sound's samples (for listening for a tune in it); null if the sound isn't loaded. */
+  audioSamples(audioId: string): { channels: Float32Array[]; sampleRate: number } | null;
   /** A sound as a WAV file (to put inside a saved .juradaw); null if it isn't there. */
   audioWav(audioId: string): Promise<Blob | null>;
   /** Put a sound back from a saved file. */

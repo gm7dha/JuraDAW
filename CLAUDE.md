@@ -223,6 +223,22 @@
   `.roll-key.named` (`.home` the key note, `.off` outside it), no `.roll-rows` stripes, the notes kept in view when it
   switches. Claude: `start_song` {style, key, mood bright|sad, length, name}.
 
+- v0.14 hum it / record it: pure `src/model/hum.ts` — `pitchLooks(samples, rate)` (thinned to ~11 kHz, YIN every 10 ms
+  over a 512-sample window, 65–1600 Hz, `MATCH` 0.15, parabolic between samples; at most `MOST_HUM_SECONDS`; ≈1.2 s of
+  work a minute), `heardNotes` (quiet looks dropped against the 90th-percentile level; a gap of `GAP_LOOKS` ends a note;
+  a move of `MOVE_SEMITONES` held for `MOVE_LOOKS` — judged on the last few, so a look mid-slide is left behind, and
+  `YOUNG_MOVE_SEMITONES` while the note is under `YOUNG_LOOKS`, so vibrato doesn't split it — starts the next; under
+  `SHORTEST_NOTE` dropped), `hummedNotes(heard, bpm, {key, step})` (quarter-beat grid, no overlaps, `intoKey` pulls a
+  note a semitone out into the key by which way it leans, strength 60–110), `monoOf`. Pure `src/model/turnInto.ts` —
+  `withHummedTrack` (a `HUM_INSTRUMENT` track "<clip> (notes)" after the clip's, one clip at its place),
+  `recordingPlan` (just that track, heard, master as made, no finish, first clip to last) and `withRecording` (a sound
+  track "<track> (recording)" in its colour after it, the clip at `RECORDING_GAIN` 2 to undo the mixer's headroom —
+  measured: a recording plays within 0.01 dB of its track —, the track muted). Engine `audioSamples(audioId)`.
+  `src/app/turnIntoApp.ts` (`humIntoNotes` — the clip's part, reversed if it is; opens the editor —, `recordTrack` —
+  `renderWav` then `importAudio`), each one commit. UI: a sound clip's menu "Turn the tune into notes (humming, singing
+  or whistling)" and its settings' button; a track's menu "Turn into a recording" and the "Record it" button under This
+  track. Not in Claude's tools (the extension has no sound).
+
 - **Nothing is ever put on top of a clip that's already there** (two clips in one place hide each other and both
   play). The store keeps to it wherever it places something itself: `addFromLibrary` (below), `addTake` (a take that
   would lie on a clip keeps its place in time and goes on a new track like its own — same instrument and settings —
@@ -407,7 +423,7 @@
   and 1024 px — at 1280 also with the "Notes on" button showing.
 - Tests (`tests/*.test.ts`, Vitest, pure code only — each file stands alone): time, edits, document (also keep and
   the changelog reader), historyClipboard, store, midiFile, library, audioSchedule (schedule, loop windows, takes,
-  mixer sums), audioWav (WAV and the plucked string), shaping (effects, fades, sweeps, the harmoniser, their curves and files), automation (lines, their edits and files), songParts (key, sections, finishing touches), recent (recent songs, a section's end), sound (Your own sound), steps (the step sequencer), sampler (samples, sampler tracks from clips, kept sounds), arrange (inserting, deleting and repeating bars, loosening), starter (the song starter), appHelpers (songUi — snap words, bars and beats, the loop strip, the panel's height,
+  mixer sums), audioWav (WAV and the plucked string), shaping (effects, fades, sweeps, the harmoniser, their curves and files), automation (lines, their edits and files), songParts (key, sections, finishing touches), recent (recent songs, a section's end), sound (Your own sound), steps (the step sequencer), sampler (samples, sampler tracks from clips, kept sounds), arrange (inserting, deleting and repeating bars, loosening), starter (the song starter), hum (tunes found in recordings), turnInto (hummed tracks and recordings of tracks), appHelpers (songUi — snap words, bars and beats, the loop strip, the panel's height,
   which toasts show, clips over others, export words —, `gridFor`, `visibleBeats`, `edgeSpeed`, keysState, popupGuard,
   prefs), easterEgg, and the Claude extension's (liveProtocol, liveRelay, liveLink, mcpTools — these use Node's
   files, http and WebSocket). Pure logic lives outside React and gets a test; the sound itself is checked by the
@@ -427,7 +443,7 @@
   song plus its 2.5 s tail, not silent), an export stopped part-way (no file saved), a MIDI export (MThd, a track
   each), Save → New → Open (the same song back), Open and a dropped file asking first when there are unsaved changes
   (no: the song stays; yes: it opens), a WAV it makes itself imported as a clip (waveform drawn, and inside the saved
-  file) and then chopped onto the keys from its right-click menu (a sampler track, its slices as the step grid's rows, heard playing, then On the keys), a clip renamed on the clip, undo/redo/History, a clip dragged to the edge (the view scrolls), a reload (the
+  file) and then chopped onto the keys from its right-click menu (a sampler track, its slices as the step grid's rows, heard playing, then On the keys) and its steady A turned into notes (all A4) whose track is then turned into a recording (heard, the track muted), a clip renamed on the clip, undo/redo/History, a clip dragged to the edge (the view scrolls), a reload (the
   song, its sound and the count-in kept in the browser), an automation line drawn, moved, a point taken away and cleared, the harmoniser switched on, changed and off, the acoustic instruments, Squeeze/Sway/Swirl/Swing, the band filter and the filter wobble heard while playing, sections named, clicked and deleted on the ruler — one repeated and undone, an empty bar inserted and undone —, the key chosen, a chord drawn and Loosen up in the editor, the song's squeeze, a section looped, the newest instruments and Your own sound shaped from a preset and heard, New keeping the song in Recent — a lo-fi song made from the welcome's song starter (its chorus heard), In key only switched on and off, then undone — and Recent opening it again with its recording, a pretend MIDI keyboard that the page must not ask the
   browser for until "Connect a MIDI keyboard" is pressed (and must reconnect by itself after a reload), dark mode,
   Help, What's new, and the bars fitting at 1024 and 1280 px. It fails on any console

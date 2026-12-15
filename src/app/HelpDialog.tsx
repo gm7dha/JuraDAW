@@ -64,6 +64,11 @@ export function HelpDialog() {
         Add a track with <em>Record sound</em>, click it, and press <em>Record</em> (the red button). The first time, your browser asks to use the microphone: choose Allow. You hear a count-in of one bar,
         then it records until you press <kbd>Space</kbd>. Wear headphones, or the microphone will also pick up the rest of the song. The count-in can be changed (or turned off) in Settings.
       </p>
+      <p>
+        <strong>Hum it into notes</strong>: record yourself humming, singing or whistling a tune, one note at a time, then right-click the recording and choose <em>Turn the tune into notes</em>. The tune
+        becomes notes on a new track, to play on any instrument. The other way round, right-click a track's name and choose <em>Turn into a recording</em>: it becomes a sound clip you can play
+        backwards, chop onto the keys or cut up, and the original is muted (not deleted).
+      </p>
       <h3 className="help-heading">Words you'll see</h3>
       <ul className="help-list">
         <li>
