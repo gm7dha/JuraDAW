@@ -24,6 +24,8 @@ import { Icons } from "./icons";
 import { MenuButton } from "./MenuButton";
 import { barBeat, clipBeats, clipsOverOthers, loopDragged, loopGrab, roomFor, snapped, snapStep, songBeats, uid, withClipEnd, withClipsMoved, withClipStart, type LoopGrab } from "./songUi";
 import { TrackHeader } from "./TrackHeader";
+import { humIntoNotes, recordTrack } from "./turnIntoApp";
+import { recordingPlan } from "../model/turnInto";
 import { Welcome } from "./Welcome";
 import { gridFor, useZoom, visibleBeats } from "./zoom";
 
@@ -566,6 +568,7 @@ function Timeline() {
       entries: [
         { label: "Rename", act: () => setRenaming(trackId) },
         { label: "Duplicate track", act: () => s().duplicateTrack(trackId) },
+        { label: "Turn into a recording", act: () => void recordTrack(trackId), off: !recordingPlan(s().history.present, trackId) },
         "line",
         { label: "Move up", act: () => s().moveTrack(trackId, -1), off: index <= 0 },
         { label: "Move down", act: () => s().moveTrack(trackId, 1), off: index >= tracks.length - 1 },
@@ -813,6 +816,7 @@ function clipMenu(clip: Clip, rename: () => void): MenuEntry[] {
       ? ([
           { label: "Play this sound on the keys", act: () => makeSampler(clip.id, 0) },
           { label: "Chop it onto the keys (8 slices)", act: () => makeSampler(clip.id, 8) },
+          { label: "Turn the tune into notes (humming, singing or whistling)", act: () => void humIntoNotes(clip.id) },
           "line",
         ] as MenuEntry[])
       : []),

@@ -26,6 +26,8 @@ import { NumberBox } from "./NumberBox";
 import { Slider } from "./Slider";
 import { barBeat, barsAndBeats, clipBeats, lengthWords, withTrack } from "./songUi";
 import { TrackIcon } from "./TrackHeader";
+import { humIntoNotes, recordTrack } from "./turnIntoApp";
+import { recordingPlan } from "../model/turnInto";
 
 const percent = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -132,6 +134,11 @@ function ClipSettings({ song, clips }: { song: Song; clips: Clip[] }) {
           {one.kind === "midi" && (
             <button type="button" className="text-button wide-button" onClick={() => s().editClip(one.id)} title="Open this clip's notes in the editor along the bottom (or double-click the clip)">
               <Icons.Editor size={18} /> Edit notes
+            </button>
+          )}
+          {one.kind === "audio" && (
+            <button type="button" className="text-button wide-button" onClick={() => void humIntoNotes(one.id)} title="Hum, sing or whistle a tune into the microphone, then press this: the tune becomes notes on a new track, to play on any instrument">
+              <Icons.Editor size={18} /> Turn the tune into notes
             </button>
           )}
         </>
@@ -533,14 +540,17 @@ function TrackSettings({ song, track }: { song: Song; track: Track }) {
 
       <div className="field-label">This track</div>
       <div className="icon-row">
-        <button type="button" className="text-button small-button" onClick={() => s().duplicateTrack(track.id)} title="Make a copy of this track and its clips">
-          <Icons.Duplicate size={16} /> Duplicate
-        </button>
         <button type="button" className="icon-button" onClick={() => s().moveTrack(track.id, -1)} disabled={index <= 0} title="Move this track up" aria-label="Move track up">
           <Icons.Up size={16} />
         </button>
         <button type="button" className="icon-button" onClick={() => s().moveTrack(track.id, 1)} disabled={index >= song.tracks.length - 1} title="Move this track down" aria-label="Move track down">
           <Icons.Down size={16} />
+        </button>
+        <button type="button" className="text-button small-button" onClick={() => s().duplicateTrack(track.id)} title="Make a copy of this track and its clips">
+          <Icons.Duplicate size={16} /> Duplicate
+        </button>
+        <button type="button" className="text-button small-button" onClick={() => void recordTrack(track.id)} disabled={!recordingPlan(song, track.id)} title="Turn into a recording: mix this track down to a sound clip on a new sound track (and mute this one), so it can be reversed, chopped or cut like any recording">
+          <Icons.Record size={16} /> Record it
         </button>
         <button type="button" className="text-button small-button" onClick={() => s().removeTrack(track.id)} title="Delete this track and its clips (Undo brings it back)">
           <Icons.Trash size={16} /> Delete

@@ -6,6 +6,17 @@ newer things won't open in an older version until those things are back).
 
 The point in the history for each version is the commit shown (see https://github.com/gm7dha/JuraDAW/commits/main).
 
+## v0.14 — Hum it into notes, and turn a track into a recording
+
+- **Turn the tune into notes**: record yourself humming, singing or whistling a tune (one note at a time), then
+  right-click the recording — or use the button in its settings — and choose **Turn the tune into notes**. The tune
+  appears as notes on a new piano track, on the beat and in the song's key if it has one, ready to play on any
+  instrument. It works on any recording or sound file with one clear voice.
+- **Turn into a recording**: right-click a track's name (or press **Record it** in its settings) to turn it into a
+  recording on a new sound track, sounding just the same, with its effects. The original is muted, not deleted, so its
+  notes are still there. Now any instrument part can be played backwards, chopped onto the keys or cut up like a
+  recording.
+
 ## v0.13 — Start a song from an idea, and In key only
 
 - **Start a song from an idea**: on the welcome screen (a new, empty song), pick a style — Pop, Rock, Dance, Hip-hop,

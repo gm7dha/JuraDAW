@@ -733,6 +733,49 @@ try {
     await closeToasts();
   }
 
+  begin("turn things into other things: a tune into notes, a track into a recording");
+  {
+    const stepsBefore = await get("s.history.past.length");
+    // The sound clip is a steady A (440 Hz): heard as notes, they're all A4.
+    await page.locator(`[data-clip="${soundClip.id}"]`).click({ button: "right" });
+    await page.click(".bed-menu button:has-text('Turn the tune into notes')");
+    await until("s.history.present.tracks.length === 4 && s.editingClipId !== null", "a new track holding the tune's notes, open in the editor");
+    const editing = await get("s.editingClipId");
+    const hummed = (await song()).clips.find((c) => c.id === editing);
+    expect(hummed.notes.length >= 1 && hummed.notes.every((n) => n.pitch === 69) && hummed.start === soundClip.start, `the steady A heard as A4 at the clip's place (${JSON.stringify(hummed.notes.map((n) => n.pitch))})`);
+    expect((await get("s.history.past.length")) === stepsBefore + 1, "one undo step");
+    await closeToasts();
+    // That new track, turned into a recording: a sound track after it, the track itself muted.
+    const notesTrack = hummed.trackId;
+    const notesName = (await song()).tracks.find((t) => t.id === notesTrack).name;
+    await page.locator(`.track-header[aria-label="Track ${notesName}"]`).click({ button: "right" });
+    await page.click(".bed-menu button:has-text('Turn into a recording')");
+    await until(`s.history.present.tracks.length === 5 && s.history.present.tracks.find((t) => t.id === "${notesTrack}").mute`, "a recording of the track made, the track muted");
+    const after = await song();
+    const index = after.tracks.findIndex((t) => t.id === notesTrack);
+    const recording = after.tracks[index + 1];
+    const clip = after.clips.find((c) => c.trackId === recording.id);
+    expect(recording.kind === "audio" && recording.name.endsWith("(recording)") && clip?.kind === "audio" && clip.start === hummed.start, "the recording straight after it, starting where the notes did");
+    await page.waitForSelector(`[data-clip="${clip.id}"] .clip-wave path, [data-clip="${clip.id}"] svg`);
+    await page.evaluate((id) => {
+      const s = window.juradawStore.getState();
+      for (const t of s.history.present.tracks) if (t.id !== id && !t.mute) s.updateTrack(t.id, { solo: false });
+      s.updateTrack(id, { solo: true });
+      s.setLoop({ on: false });
+      s.setCursor(window.juradawStore.getState().history.present.clips.find((c) => c.trackId === id).start);
+    }, recording.id);
+    await page.keyboard.press("Space");
+    await until(`engine.level("${recording.id}") > 0.05`, "the recording heard");
+    await page.keyboard.press("Space");
+    await until("!s.playing", "playing to stop");
+    await page.evaluate((steps) => {
+      const s = window.juradawStore.getState();
+      s.jumpHistory(steps - s.history.past.length);
+    }, stepsBefore);
+    await until("s.history.present.tracks.length === 3 && !s.history.present.tracks.some((t) => t.mute || t.solo)", "the song as it was");
+    await closeToasts();
+  }
+
   begin("rename a clip from its right-click menu");
   await closeToasts();
   await scrollHome();
